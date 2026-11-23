@@ -13,13 +13,13 @@ const SH = { ROSTER: '名單', EVENTS: '活動', LOG: '報名紀錄', PUBLISHERS
 
 const HEADERS = {
   '名單': ['姓名', '手機', 'LINE userId', 'LINE名稱'],
-  '活動': ['活動代碼', '活動名稱', '日期時間', '地點', '說明', '圖片網址', '按鈕文字', '開放報名', '建立者', '建立時間', '人數上限', '截止時間', '開始時間', '結束時間', '問題', '色調', '提醒時段', '已發提醒', '已寄通知'],
+  '活動': ['活動代碼', '活動名稱', '日期時間', '地點', '說明', '圖片網址', '按鈕文字', '開放報名', '建立者', '建立時間', '人數上限', '截止時間', '開始時間', '結束時間', '問題', '色調', '提醒時段', '已發提醒', '已寄通知', '流程配搭'],
   '報名紀錄': ['時間', '活動代碼', '活動名稱', '姓名', 'LINE名稱', 'LINE userId', '回答', '回答資料'],
   '發布者': ['LINE userId', '名稱', '備註'],
 };
 
 // 「活動」工作表的欄位位置（從 0 開始）
-const EV = { ID: 0, TITLE: 1, DATE: 2, PLACE: 3, DESC: 4, IMAGE: 5, BUTTON: 6, OPEN: 7, CREATOR: 8, CREATED: 9, CAP: 10, DEADLINE: 11, START: 12, END: 13, QUESTIONS: 14, THEME: 15, REMIND: 16, REMINDED: 17, NOTIFIED: 18 };
+const EV = { ID: 0, TITLE: 1, DATE: 2, PLACE: 3, DESC: 4, IMAGE: 5, BUTTON: 6, OPEN: 7, CREATOR: 8, CREATED: 9, CAP: 10, DEADLINE: 11, START: 12, END: 13, QUESTIONS: 14, THEME: 15, REMIND: 16, REMINDED: 17, NOTIFIED: 18, PLAN: 19 };
 
 /** 建立工作表並補齊標題列；更新程式後再執行一次也安全（第一次會要求雲端硬碟權限，用來存上傳的圖片） */
 function setup() {
@@ -73,6 +73,8 @@ function doPost(e) {
         case 'setOpen':      own(); out = { ok: true, event: setOpen(req.eventId, !!req.open) }; break;
         case 'deleteEvent':  own(); out = { ok: true, removed: deleteEvent(req.eventId) }; break;
         case 'deleteEvents': out = { ok: true, ...deleteEvents(user, req.eventIds) }; break;
+        case 'plan':         out = { ok: true, ...planView(user, req.eventId) }; break;
+        case 'claimRole':    out = { ok: true, ...claimRole(user, req.eventId, req.roleId, req.name) }; break;
         case 'listMembers':  admin(); out = { ok: true, members: listMembers() }; break;
         case 'addMember':    admin(); out = { ok: true, members: addMember(req.name, req.phone) }; break;
         case 'unbindMember': admin(); out = { ok: true, members: unbindMember(req.row, req.name) }; break;
@@ -216,7 +218,72 @@ function rowToEvent(r) {
     questions: cleanQuestions(parseJson(r[EV.QUESTIONS], [])),
     theme: cleanTheme(r[EV.THEME]),
     remind: cleanRemind(r[EV.REMIND]), reminded: cleanRemind(r[EV.REMINDED]),
+    plan: cleanPlan(parseJson(r[EV.PLAN], null)),
   };
+}
+
+/* ---------- 聚會流程與服事配搭（活動類型「聚會」才有；簡易登記活動是 null） ----------
+   { signup: 是否同時開放登記, flow: [{ start, end, title, loc, person, subs: [{ text, person }] }],
+     roles: [{ id, name, count, names: [], team, note, claim, children: [同樣格式] }] } */
+const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const hhmm = v => (/^\d{2}:\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : '');
+function cleanRole(r, depth) {
+  r = r || {};
+  return {
+    id: clip(r.id, 24) || ('r' + Math.random().toString(36).slice(2, 9)),
+    name: clip(r.name, 40),
+    count: Math.max(0, Math.min(99, parseInt(r.count, 10) || 0)),
+    names: (Array.isArray(r.names) ? r.names : []).map(n => clip(n, 20)).filter(Boolean).slice(0, 30),
+    team: clip(r.team, 30), note: clip(r.note, 200), claim: !!r.claim,
+    children: depth ? [] : (Array.isArray(r.children) ? r.children : []).slice(0, 20).map(c => cleanRole(c, 1)),
+  };
+}
+function cleanPlan(p) {
+  if (!p || typeof p !== 'object') return null;
+  return {
+    signup: !!p.signup,
+    flow: (Array.isArray(p.flow) ? p.flow : []).slice(0, 40).map(f => ({
+      start: hhmm(f && f.start), end: hhmm(f && f.end), title: clip(f && f.title, 60), loc: clip(f && f.loc, 30), person: clip(f && f.person, 80),
+      subs: (Array.isArray(f && f.subs) ? f.subs : []).slice(0, 15).map(x => ({ text: clip(x && x.text, 60), person: clip(x && x.person, 80) })).filter(x => x.text || x.person),
+    })),
+    roles: (Array.isArray(p.roles) ? p.roles : []).slice(0, 60).map(r => cleanRole(r, 0)),
+  };
+}
+const roleGap = r => r.team ? 0 : Math.max(0, (r.count || 0) - r.names.length);
+function findRole(plan, id) {
+  for (const r of plan.roles) { if (r.id === id) return r; for (const c of r.children) if (c.id === id) return c; }
+  return null;
+}
+function rosterName(user) {
+  const r = rows(SH.ROSTER).find(r => String(r[2]) === user.userId);
+  return r ? String(r[0]) : '';
+}
+/** 成員打開「流程與配搭」頁：活動內容＋自己在名單上的姓名（用來標出「我的服事」） */
+function planView(user, id) {
+  const ev = getEvent(id);
+  if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
+  return { event: withStats(ev), myName: rosterName(user) || user.displayName };
+}
+/** 認領缺額：只有建立者打開「開放認領」、而且還有缺額的項目可以認領 */
+function claimRole(user, id, roleId, name) {
+  return withLock(() => {
+    const f = findEventRow(id);
+    const ev = rowToEvent(f.row);
+    if (!ev.plan) throw new Error('這個活動沒有服事配搭');
+    const role = findRole(ev.plan, String(roleId || ''));
+    if (!role) throw new Error('找不到這個服事項目，可能已被修改，請重新整理');
+    if (!role.claim) throw new Error('這個項目沒有開放認領');
+    name = clip(name, 20) || rosterName(user) || clip(user.displayName, 20);
+    if (role.names.includes(name)) return { event: withStats(ev), myName: name, status: 'already' };
+    if (!roleGap(role)) throw new Error('這個項目已經排滿了');
+    role.names.push(name);
+    sheet(SH.EVENTS).getRange(f.index, EV.PLAN + 1).setValue(JSON.stringify(ev.plan));
+    return { event: withStats(getEvent(id)), myName: name, status: 'claimed' };
+  });
+}
+function ensurePlanHeader() {
+  const c = sheet(SH.EVENTS).getRange(1, EV.PLAN + 1);
+  if (!c.getValue()) c.setValue('流程配搭').setFontWeight('bold');
 }
 
 /** 活動狀態：open 報名中、full 額滿、ended 已過截止時間、closed 主辦人停止 */
@@ -278,6 +345,7 @@ function cleanEventInput(ev) {
     questions,
     theme: cleanTheme(ev.theme),
     remind: start ? cleanRemind(ev.remind) : [],
+    plan: cleanPlan(ev.plan),
   };
 }
 
@@ -327,7 +395,8 @@ function createEvent(user, input) {
   const id = 'E' + fmt(new Date(), 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
   const row = [id, ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button, true,
     user.displayName + ' (' + user.userId + ')', new Date(), ev.capacity || '', ev.deadline,
-    ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', ''];
+    ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', '', ev.plan ? JSON.stringify(ev.plan) : ''];
+  if (ev.plan) ensurePlanHeader();
   sheet(SH.EVENTS).appendRow(row);
   return withStats(rowToEvent(row), []);
 }
@@ -340,6 +409,8 @@ function updateEvent(id, input) {
     sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button]]);
     sh.getRange(f.index, EV.CAP + 1, 1, 6).setValues([[ev.capacity || '', ev.deadline, ev.start, ev.end, JSON.stringify(ev.questions), ev.theme]]);
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
+    if (ev.plan) ensurePlanHeader();
+    sh.getRange(f.index, EV.PLAN + 1).setValue(ev.plan ? JSON.stringify(ev.plan) : '');
     // 開始時間改了，提醒重新算
     if (normTime(f.row[EV.START]) !== ev.start) sh.getRange(f.index, EV.REMINDED + 1, 1, 2).setValues([['', '']]);
     return withStats(getEvent(id));
@@ -370,7 +441,7 @@ function saveTemplates(eventRows) {
     const uid = creatorOf(r), ev = rowToEvent(r);
     if (!uid || !ev.title) return;
     const body = JSON.stringify({ title: ev.title, place: ev.place, desc: ev.desc, image: ev.image, button: ev.button,
-      capacity: ev.capacity, questions: ev.questions, theme: ev.theme });
+      capacity: ev.capacity, questions: ev.questions, theme: ev.theme, plan: ev.plan });
     for (let i = data.length - 1; i >= 1; i--) {
       if (String(data[i][0]) === uid && String(data[i][1]) === ev.title) { sh.deleteRow(i + 1); data.splice(i, 1); }
     }
