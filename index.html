@@ -2647,15 +2647,19 @@ function buildWeeklyFlex(d) {
   const plain = i => i.people.length ? i.people.join('、')
     : i.labeled.filter(l => l.value || l.gap).map(l => `${l.label} ${l.value || '待安排'}`).join('；') || (i.gap ? '待安排' : '');
   const bubbles = [];
+  // 「修改安排表」：用外部瀏覽器開 Google 試算表（LINE 內建瀏覽器常常沒登入 Google）
+  const sheetLink = m => d.config && d.config.sheetId ? `https://docs.google.com/spreadsheets/d/${d.config.sheetId}/edit?openExternalBrowser=1${m.gid !== undefined ? `#gid=${m.gid}` : ''}` : '';
   d.sundays.forEach(s => s.meetings.forEach(m => {
     const head = m.items.filter(i => !i.time), body = m.items.filter(i => i.time);
     bubbles.push({
       type: 'bubble', size: 'mega',
-      styles: { header: { backgroundColor: s.which === '本週' ? t.btn : '#56787C' }, body: { backgroundColor: t.paper } },
+      styles: { header: { backgroundColor: s.which === '本週' ? t.btn : '#56787C' }, body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
       header: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [
         txt(`📅 ${s.which}主日・${s.label}`, { color: t.notch, weight: 'bold', size: 'sm' }),
         txt(m.name, { color: '#FFFFFF', weight: 'bold', size: 'lg', margin: 'sm' }),
         ...(m.span ? [txt(m.span, { color: '#E6F1F2', size: 'xs', margin: 'xs' })] : []) ] },
+      ...(sheetLink(m) ? { footer: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
+        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看／修改安排表', uri: sheetLink(m) } } ] } } : {}),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         ...head.map(i => ({ type: 'box', layout: 'vertical', backgroundColor: '#EAF3F4', cornerRadius: '8px', paddingAll: '8px', contents: [
           txt(`${i.content}：${plain(i) || '—'}`, { weight: 'bold', size: 'sm' }) ] })),

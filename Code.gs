@@ -907,7 +907,7 @@ function weeklyDigest() {
       if (!items.length) return;
       const times = items.map(x => x.time).filter(Boolean);
       const span = times.length ? [times[0].split(/[~～－-]/)[0], times[times.length - 1].split(/[~～－-]/).pop()].join('–') : '';
-      sun.meetings.push({ sheet: sh.getName(), name, burden, span, items: items.map(x => ({
+      sun.meetings.push({ sheet: sh.getName(), gid: sh.getSheetId(), name, burden, span, items: items.map(x => ({
         time: x.time, content: x.content,
         people: x.parts.filter(p => !p.label && p.value).map(p => p.value),
         labeled: x.parts.filter(p => p.label).map(p => ({ label: p.label, value: p.value, gap: p.gap })),
