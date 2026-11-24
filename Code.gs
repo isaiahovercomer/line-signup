@@ -7,6 +7,7 @@ const CONFIG = {
   CHANNEL_ID: '2012412693', // LINE Developers → 你的 LINE Login channel → Basic settings
   IMAGE_FOLDER: 'LINE 活動圖片', // 上傳的活動圖片會存在你雲端硬碟的這個資料夾
   LIFF_ID: '2012412693-a7phfbWa', // 提醒信裡的連結
+  WEEKLY_SHEET: '1F2c5ZF4Rt8KFaoSy3ojxl9wHT7lD3Z9ttmPFMHWTs8Q', // 每週主日提醒預設的聚會安排試算表（平台上可以更換）
 };
 
 const SH = { ROSTER: '名單', EVENTS: '活動', LOG: '報名紀錄', PUBLISHERS: '發布者' };
@@ -34,6 +35,7 @@ function setup() {
   ['C:C', 'L:L', 'M:M', 'N:N'].forEach(c => ss.getSheetByName(SH.EVENTS).getRange(c).setNumberFormat('@')); // 時間存成文字
   imageFolder();
   ensureReminderTrigger();
+  if (PropertiesService.getScriptProperties().getProperty('WEEKLY_SHEET')) ensureWeeklyTrigger();
 }
 
 function doGet() {
@@ -75,6 +77,9 @@ function doPost(e) {
         case 'deleteEvents': out = { ok: true, ...deleteEvents(user, req.eventIds) }; break;
         case 'plan':         out = { ok: true, ...planView(user, req.eventId) }; break;
         case 'claimRole':    out = { ok: true, ...claimRole(user, req.eventId, req.roleId, req.name) }; break;
+        case 'weeklyConfig': admin(); out = { ok: true, ...weeklyConfig(req.sheetUrl) }; break;
+        case 'weeklyDigest': admin(); out = { ok: true, ...weeklyDigest() }; break;
+        case 'weeklySent':   admin(); out = { ok: true, ...weeklyConfig(undefined, true) }; break;
         case 'listMembers':  admin(); out = { ok: true, members: listMembers() }; break;
         case 'addMember':    admin(); out = { ok: true, members: addMember(req.name, req.phone) }; break;
         case 'unbindMember': admin(); out = { ok: true, members: unbindMember(req.row, req.name) }; break;
@@ -799,6 +804,7 @@ function untilText(start) {
 }
 
 function remindTick() {
+  if (weeklyConfig().sheetId) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
   const sh = sheet(SH.EVENTS), data = sh.getDataRange().getValues();
   const now = new Date();
   for (let i = 1; i < data.length; i++) {
@@ -830,4 +836,109 @@ function remindTick() {
 function ensureReminderTrigger() {
   if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'remindTick')) return;
   ScriptApp.newTrigger('remindTick').timeBased().everyMinutes(15).create();
+}
+
+/* ---------- 每週主日提醒 ----------
+   從「聚會安排」試算表（每個分頁：一列一個流程項目、一欄一個主日日期）抓出本週日與下週日的內容和人位。
+   每週二早上 8 點寄信給管理員，點信裡的按鈕就能把兩週的安排一次發到群組。 */
+const WEEKLY_HOUR = 8;
+const DATE_CELL = /^\d{1,2}\/\d{1,2}$/;
+
+function weeklyConfig(sheetUrl, markSent) {
+  const props = PropertiesService.getScriptProperties();
+  if (sheetUrl !== undefined) {
+    const m = String(sheetUrl || '').match(/\/d\/([\w-]{20,})/) || String(sheetUrl || '').match(/^([\w-]{20,})$/);
+    if (sheetUrl && !m) throw new Error('請貼上 Google 試算表的網址');
+    if (m) {
+      let name;
+      try { name = SpreadsheetApp.openById(m[1]).getName(); } catch (e) { throw new Error('打不開這份試算表，請確認平台擁有者的 Google 帳號可以檢視它'); }
+      props.setProperties({ WEEKLY_SHEET: m[1], WEEKLY_NAME: name });
+      ensureWeeklyTrigger();
+    } else {
+      props.setProperty('WEEKLY_SHEET', ''); props.deleteProperty('WEEKLY_NAME'); // 留空字串＝刻意關閉，不再套用預設
+      ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'weeklyTick').forEach(t => ScriptApp.deleteTrigger(t));
+    }
+  }
+  if (markSent) props.setProperty('WEEKLY_SENT', fmt(new Date(), 'yyyy-MM-dd HH:mm'));
+  let id = props.getProperty('WEEKLY_SHEET');
+  if (id === null && CONFIG.WEEKLY_SHEET) { // 第一次：用預設的試算表
+    id = CONFIG.WEEKLY_SHEET;
+    try { props.setProperties({ WEEKLY_SHEET: id, WEEKLY_NAME: SpreadsheetApp.openById(id).getName() }); } catch (e) { id = ''; }
+  }
+  return { sheetId: id || '', sheetName: props.getProperty('WEEKLY_NAME') || '', lastSent: props.getProperty('WEEKLY_SENT') || '', hour: WEEKLY_HOUR };
+}
+
+/** 從今天起算的接下來幾個主日 */
+function nextSundays(n) {
+  const out = [], d = new Date(fmt(new Date(), "yyyy-MM-dd'T'00:00:00"));
+  while (Number(fmt(d, 'u')) !== 7) d.setDate(d.getDate() + 1);
+  for (let i = 0; i < n; i++) { out.push(new Date(d)); d.setDate(d.getDate() + 7); }
+  return out;
+}
+
+function weeklyDigest() {
+  const cfg = weeklyConfig();
+  if (!cfg.sheetId) throw new Error('還沒設定聚會安排試算表');
+  const ss = SpreadsheetApp.openById(cfg.sheetId);
+  const sundays = nextSundays(2).map((d, i) => ({ date: fmt(d, 'yyyy-MM-dd'), md: fmt(d, 'M/d'), label: dayLabel(d), which: i ? '下週' : '本週', meetings: [] }));
+  ss.getSheets().forEach(sh => {
+    if (sh.isSheetHidden()) return;
+    const v = sh.getDataRange().getDisplayValues().map(r => r.map(c => String(c).trim()));
+    const h = v.findIndex(r => r.some(c => DATE_CELL.test(c)));
+    if (h < 0) return;
+    const hdr = v[h], first = hdr.findIndex(c => DATE_CELL.test(c));
+    const head = v.slice(0, h).map(r => r.filter(Boolean).join(' ')).filter(Boolean).join(' ');
+    const name = (head.split(/負擔[：:]/)[0].replace(/人位安排|安排/g, '').trim()) || sh.getName();
+    const burden = (head.split(/負擔[：:]/)[1] || '').trim();
+    sundays.forEach(sun => {
+      const col = hdr.findIndex((c, i) => i >= first && c === sun.md);
+      if (col < 0) return;
+      const items = [];
+      for (let r = h + 1; r < v.length; r++) {
+        const row = v[r], time = row[0] || '', content = first > 1 ? row[1] : '', label = first > 2 ? row.slice(2, first).filter(Boolean).join(' ') : '';
+        const value = row[col] || '';
+        const usual = row.slice(first).some(Boolean); // 這一列在其他主日有排人，空著就算「待安排」
+        if (content) items.push({ time, content, parts: [] });
+        else if (!items.length || (!label && !value && !usual)) continue;
+        const it = items[items.length - 1];
+        if (time && !it.time) it.time = time;
+        if (label || value || usual) it.parts.push({ label, value, gap: !value && usual });
+      }
+      if (!items.length) return;
+      const times = items.map(x => x.time).filter(Boolean);
+      const span = times.length ? [times[0].split(/[~～－-]/)[0], times[times.length - 1].split(/[~～－-]/).pop()].join('–') : '';
+      sun.meetings.push({ sheet: sh.getName(), name, burden, span, items: items.map(x => ({
+        time: x.time, content: x.content,
+        people: x.parts.filter(p => !p.label && p.value).map(p => p.value),
+        labeled: x.parts.filter(p => p.label).map(p => ({ label: p.label, value: p.value, gap: p.gap })),
+        gap: x.parts.some(p => p.gap) && !x.parts.some(p => !p.label && p.value),
+      })) });
+    });
+  });
+  return { config: cfg, sundays };
+}
+
+function weeklyTick() {
+  const cfg = weeklyConfig();
+  if (!cfg.sheetId) return;
+  let digest;
+  try { digest = weeklyDigest(); } catch (e) { console.warn('每週主日提醒：' + e.message); return; }
+  const link = 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=1';
+  const body = digest.sundays.map(s => '<h3 style="margin:16px 0 4px">' + s.which + '主日 ' + s.label + '</h3>' + (s.meetings.length ? s.meetings.map(m =>
+    '<p style="margin:4px 0"><b>' + m.name + '</b>' + (m.span ? '（' + m.span + '）' : '') + '<br>' + m.items.map(i =>
+      (i.time ? i.time + ' ' : '') + i.content + '：' + (i.people.join('、') || i.labeled.map(l => (l.label ? l.label + ' ' : '') + (l.value || '待安排')).join('；') || (i.gap ? '<span style="color:#B03A2E">待安排</span>' : '—'))).join('<br>') + '</p>').join('') : '<p>試算表裡沒有這一天的安排。</p>')).join('');
+  const to = rows(SH.PUBLISHERS).map(r => getNotifyEmail({ userId: String(r[0]).trim() })).filter(Boolean);
+  if (!to.length) return;
+  MailApp.sendEmail({
+    to: [...new Set(to)].join(','), name: 'LINE簡易活動登記',
+    subject: '⏰ 主日提醒已備好：' + digest.sundays.map(s => s.md).join('、') + '（' + cfg.sheetName + '）',
+    htmlBody: '<p>本週與下週主日的聚會內容和人位整理好了，按下面的按鈕、選群組就能發出。</p>'
+      + '<p><a href="' + link + '" style="display:inline-block;background:#2F3343;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發到群組</a></p>' + body
+      + '<p style="color:#888;font-size:12px">內容直接取自試算表「' + cfg.sheetName + '」；要修改請改試算表，再按一次按鈕就是最新的。</p>',
+  });
+}
+
+function ensureWeeklyTrigger() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'weeklyTick')) return;
+  ScriptApp.newTrigger('weeklyTick').timeBased().onWeekDay(ScriptApp.WeekDay.TUESDAY).atHour(WEEKLY_HOUR).nearMinute(0).inTimezone('Asia/Taipei').create();
 }
