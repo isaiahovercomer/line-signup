@@ -135,7 +135,11 @@
   .wk-meet ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
   .wk-meet li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
   .wk-meet .t { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 13px; }
-  .wk-meet .who { color: var(--ink); }
+  .wk-meet li > span:last-child { color: #5E7477; font-size: 13px; }
+  .wk-meet .who { display: inline-block; margin-top: 2px; font-size: 15px; }
+  .wk-meet .nm { color: #1B2A2C; font-size: 15px; }
+  .wk-meet .area { display: inline-block; background: #D6ECEE; color: #0F5560; font-weight: 700; font-size: 14px; border-radius: 6px; padding: 1px 8px; }
+  .wk-meet .lbl { color: #5E7477; font-size: 12px; }
   .wk-meet .gap { color: var(--stamp); font-weight: 700; }
   .wk-meet .hl { background: var(--gold-soft); border-radius: 8px; padding: 6px 8px; grid-template-columns: 1fr; }
   .ticket .desc.more { margin-top: 6px; color: var(--line); font-weight: 700; }
@@ -2577,8 +2581,9 @@ function addWeeklyEntry() {
   $('weekly-entry').onclick = () => go({ view: 'weekly' });
 }
 
-const wkPeople = i => i.people.length ? esc(i.people.join('、'))
-  : i.labeled.filter(l => l.value || l.gap).map(l => `${esc(l.label)} ${l.value ? esc(l.value) : '<span class="gap">待安排</span>'}`).join('；') || (i.gap ? '<span class="gap">待安排</span>' : '');
+const wkName = v => /區$/.test(v) ? `<span class="area">${esc(v)}</span>` : `<b class="nm">${esc(v)}</b>`;
+const wkPeople = i => i.people.length ? i.people.map(wkName).join(' ')
+  : i.labeled.filter(l => l.value || l.gap).map(l => `<span class="lbl">${esc(l.label)}</span> ${l.value ? wkName(l.value) : '<span class="gap">待安排</span>'}`).join('<br>') || (i.gap ? '<span class="gap">待安排</span>' : '');
 function weeklyHtml(d) {
   return d.sundays.map(s => `<h2 class="wk-sun">${s.which}主日 ${esc(s.label)}</h2>` + (s.meetings.length ? s.meetings.map(m => `
     <section class="wk-meet"><h3>${esc(m.name)} <small>${esc(m.span)}</small></h3><ol>
@@ -2708,10 +2713,19 @@ function buildWeeklyFlex(d) {
         { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看／修改安排表', uri: sheetLink(m) } } ] } } : {}),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         ...head.map(i => ({ type: 'box', layout: 'vertical', backgroundColor: '#EAF3F4', cornerRadius: '8px', paddingAll: '8px', contents: [
-          txt(`${i.content}：${plain(i) || '—'}`, { weight: 'bold', size: 'sm' }) ] })),
+          txt(i.content, { size: 'xs', color: '#5E7477' }), txt(plain(i) || '—', { weight: 'bold', size: 'md', color: '#1B2A2C' }) ] })),
         ...body.slice(0, 20).map(i => {
           const slots = (i.slots || []).slice(0, 6);
-          const filled = i.people.length ? i.people.join('、') : i.labeled.filter(l => l.value).map(l => `${l.label} ${l.value}`).join('；');
+          // 人名：深色粗體；「XX區」：底色標籤，更醒目；項目名稱用較淡的顏色區隔
+          const isArea = v => /區$/.test(v);
+          const who = (label, vals) => ({ type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+            ...(label ? [txt(label, { size: 'xs', color: t.muted, flex: 0, gravity: 'center' })] : []),
+            ...vals.map(v => isArea(v)
+              ? { type: 'box', layout: 'vertical', flex: 0, backgroundColor: '#D6ECEE', cornerRadius: '6px', paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px',
+                  contents: [txt(v, { size: 'sm', weight: 'bold', color: '#0F5560' })] }
+              : txt(v, { size: 'md', weight: 'bold', color: '#1B2A2C', flex: 0 })) ] });
+          const filledRows = i.people.length ? [who('', i.people.slice(0, 4))]
+            : i.labeled.filter(l => l.value).map(l => who(l.label, [l.value]));
           // 每一個空格各一行紅字，點了就能填名字（寫回試算表）
           const gaps = slots.length && m.gid !== undefined
             ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}待安排${slots.length > 1 ? `（第 ${k + 1} 位）` : ''}・點我填名字`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
@@ -2720,8 +2734,8 @@ function buildWeeklyFlex(d) {
           return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
             txt(i.time.split(/[~～－-]/)[0], { size: 'xs', color: t.btn, weight: 'bold', flex: 0 }),
             { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
-              txt(i.content),
-              ...(filled ? [txt(filled, { size: 'xs', color: t.muted })] : []),
+              txt(i.content, { size: 'xs', color: '#5E7477' }),
+              ...filledRows,
               ...gaps ] } ] };
         }) ] },
     });
