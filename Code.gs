@@ -79,6 +79,8 @@ function doPost(e) {
         case 'claimRole':    out = { ok: true, ...claimRole(user, req.eventId, req.roleId, req.name) }; break;
         case 'weeklyConfig': admin(); out = { ok: true, ...weeklyConfig(req.sheetUrl) }; break;
         case 'weeklyDigest': admin(); out = { ok: true, ...weeklyDigest() }; break;
+        case 'weeklySlot':   out = { ok: true, ...weeklySlot(user, req.gid, req.md, req.row) }; break;
+        case 'weeklyClaim':  out = { ok: true, ...weeklyClaim(user, req.gid, req.md, req.row, req.slot, req.name) }; break;
         case 'weeklySent':   admin(); out = { ok: true, ...weeklyConfig(undefined, true) }; break;
         case 'listMembers':  admin(); out = { ok: true, members: listMembers() }; break;
         case 'addMember':    admin(); out = { ok: true, members: addMember(req.name, req.phone) }; break;
@@ -898,17 +900,18 @@ function weeklyDigest() {
         const row = v[r], time = row[0] || '', content = first > 1 ? row[1] : '', label = first > 2 ? row.slice(2, first).filter(Boolean).join(' ') : '';
         const value = row[col] || '';
         const usual = row.slice(first).some(Boolean); // 這一列在其他主日有排人，空著就算「待安排」
-        if (content) items.push({ time, content, parts: [] });
+        if (content) items.push({ row: r, time, content, parts: [] });
         else if (!items.length || (!label && !value && !usual)) continue;
         const it = items[items.length - 1];
         if (time && !it.time) it.time = time;
-        if (label || value || usual) it.parts.push({ label, value, gap: !value && usual });
+        if (label || value || usual) it.parts.push({ r, label, value, gap: !value && usual });
       }
       if (!items.length) return;
       const times = items.map(x => x.time).filter(Boolean);
       const span = times.length ? [times[0].split(/[~～－-]/)[0], times[times.length - 1].split(/[~～－-]/).pop()].join('–') : '';
       sun.meetings.push({ sheet: sh.getName(), gid: sh.getSheetId(), name, burden, span, items: items.map(x => ({
-        time: x.time, content: x.content,
+        row: x.row, time: x.time, content: x.content, open: x.parts.filter(p => p.gap).length,
+        slots: x.parts.filter(p => p.gap).map(p => ({ r: p.r, label: p.label })), // 每一個空格：圖卡上各自一個「點我填名字」
         people: x.parts.filter(p => !p.label && p.value).map(p => p.value),
         labeled: x.parts.filter(p => p.label).map(p => ({ label: p.label, value: p.value, gap: p.gap })),
         gap: x.parts.some(p => p.gap) && !x.parts.some(p => !p.label && p.value),
@@ -941,4 +944,45 @@ function weeklyTick() {
 function ensureWeeklyTrigger() {
   if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'weeklyTick')) return;
   ScriptApp.newTrigger('weeklyTick').timeBased().onWeekDay(ScriptApp.WeekDay.TUESDAY).atHour(WEEKLY_HOUR).nearMinute(0).inTimezone('Asia/Taipei').create();
+}
+
+/* 群組裡的人點圖卡上紅字「待安排」→ 填上自己的名字，直接寫回聚會安排試算表的空格 */
+function weeklySlotCells(gid, md, row) {
+  const cfg = weeklyConfig();
+  if (!cfg.sheetId) throw new Error('還沒設定聚會安排試算表');
+  const sh = SpreadsheetApp.openById(cfg.sheetId).getSheets().find(x => String(x.getSheetId()) === String(gid));
+  if (!sh) throw new Error('找不到這個聚會的分頁，可能已經改名或刪除');
+  const v = sh.getDataRange().getDisplayValues().map(r => r.map(c => String(c).trim()));
+  const h = v.findIndex(r => r.some(c => DATE_CELL.test(c)));
+  const hdr = v[h], first = hdr.findIndex(c => DATE_CELL.test(c));
+  const col = hdr.findIndex((c, i) => i >= first && c === md);
+  row = Number(row);
+  if (col < 0 || !(row > h) || !v[row] || !v[row][1]) throw new Error('試算表的格式改了，請請管理員重新發一次提醒');
+  const slots = [];
+  for (let r = row; r < v.length && (r === row || !v[r][1]); r++) {
+    const usual = v[r].slice(first).some(Boolean);
+    if (r === row || usual) slots.push({ r, label: first > 2 ? v[r].slice(2, first).filter(Boolean).join(' ') : '', value: v[r][col], usual });
+  }
+  const head = v.slice(0, h).map(r => r.filter(Boolean).join(' ')).filter(Boolean).join(' ');
+  const meeting = (head.split(/負擔[：:]/)[0].replace(/人位安排|安排/g, '').trim()) || sh.getName();
+  return { sh, col, slots, info: { meeting, md, time: v[row][0], content: v[row][1] } };
+}
+
+function weeklySlot(user, gid, md, row) {
+  const { slots, info } = weeklySlotCells(gid, md, row);
+  return { ...info, slots: slots.filter(x => x.usual || x.value).map(x => ({ r: x.r, label: x.label, value: x.value })), myName: rosterName(user) || user.displayName };
+}
+
+/** 填一個空格；這格剛好被別人填了，就回報給使用者，不覆蓋 */
+function weeklyClaim(user, gid, md, row, slot, name) {
+  name = clip(String(name || '').trim(), 20);
+  if (!name) throw new Error('請填寫名字');
+  return withLock(() => {
+    const { sh, col, slots } = weeklySlotCells(gid, md, row);
+    const target = slots.find(x => x.r === Number(slot) && x.usual);
+    if (!target) throw new Error('找不到這一格，請重新整理');
+    if (target.value) throw new Error('這一格剛剛已經有人填了：' + target.value);
+    sh.getRange(target.r + 1, col + 1).setValue(name);
+    return { ...weeklySlot(user, gid, md, row), saved: name };
+  });
 }

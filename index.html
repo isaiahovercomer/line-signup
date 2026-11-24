@@ -120,6 +120,13 @@
   .wk-set .row { display: flex; gap: 8px; margin-top: 6px; }
   .wk-set .row input { flex: 1; min-width: 0; }
   .wk-set .btn.small { margin: 0; flex: none; }
+  .wk-slots { list-style: none; margin: 16px 0 8px; padding: 0; display: grid; gap: 10px; }
+  .wk-slots li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper); }
+  .wk-slots .lb { flex: none; min-width: 52px; color: var(--ink-2); font-size: 13px; }
+  .wk-slots .row { flex: 1; display: flex; gap: 8px; min-width: 0; }
+  .wk-slots input { flex: 1; min-width: 0; padding: 9px 10px; border: 1.5px solid var(--stamp); border-radius: 10px; font-size: 16px; }
+  .wk-slots .btn.small { margin: 0; flex: none; width: auto; padding: 9px 16px; }
+  .wk-slots li, .wk-slots .row { min-width: 0; }
   .wk-sun { margin: 18px 0 6px; font-size: 17px; }
   .wk-sun small { font-weight: 400; color: var(--ink-2); font-size: 13px; }
   .wk-meet { padding: 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--rule); margin: 0 0 10px; }
@@ -591,20 +598,21 @@ const demo = {
   demo.log.E3 = [['11/7 21:00', '王小明', '小明', []]];
   demo.events[0].remind = [168, 24, 1];
 })();
+demo.wkSlots = [{ r: 6, label: '', value: '' }, { r: 7, label: '', value: '' }, { r: 8, label: '', value: '' }];
 demo.weekly = { sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', lastSent: '', hour: 8 };
 const DEMO_WEEKLY = (() => {
   const prep = (md, label, which, a) => ({ md, label, which, meetings: [
-    { name: '九、十會所主日預備聚會', span: '07:00–08:00', items: [
+    { name: '九、十會所主日預備聚會', gid: 0, span: '07:00–08:00', items: [
       { time: '', content: '晨興聖言進度', people: [a[0]], labeled: [], gap: false },
       { time: '07:00~07:05', content: '禱讀禱告', people: [a[1]], labeled: [], gap: false },
-      { time: '07:05~07:10', content: '鳥瞰前言', people: [], labeled: [], gap: true },
-      { time: '07:10~07:20', content: '三分鐘申言操練', people: [], labeled: [], gap: true },
+      { row: 5, time: '07:05~07:10', content: '鳥瞰前言', people: [], labeled: [], gap: true, slots: [{ r: 5, label: '' }] },
+      { row: 6, time: '07:10~07:20', content: '三分鐘申言操練', people: [], labeled: [], gap: true, slots: [{ r: 6, label: '' }, { r: 7, label: '' }, { r: 8, label: '' }] },
       { time: '07:20~07:25', content: '總結應用', people: [a[2]], labeled: [], gap: false },
       { time: '07:25~07:35', content: '真理要點交通', people: ['簡晨光'], labeled: [], gap: false },
       { time: '07:35~07:45', content: '申言成全', people: ['簡晨光'], labeled: [], gap: false },
       { time: '07:45~07:50', content: '建議詩歌', people: [a[1]], labeled: [], gap: false },
       { time: '07:50~08:00', content: '重要行動交通', people: [a[2]], labeled: [], gap: false } ] },
-    { name: '九、十會所事奉交通', span: '15:00–16:00', items: [
+    { name: '九、十會所事奉交通', gid: 1, span: '15:00–16:00', items: [
       { time: '15:00~15:05', content: '禱讀禱告', people: [a[3]], labeled: [], gap: false },
       { time: '15:05~15:15', content: '長老職分課程', people: [], labeled: [{ label: '進度', value: a[4], gap: false }, { label: '人位', value: '', gap: false }], gap: false },
       { time: '15:15~15:30', content: '共同事項交通', people: [], labeled: [{ label: '值星', value: a[3], gap: false }, { label: '報表與紀錄', value: a[5], gap: false }], gap: false },
@@ -641,6 +649,8 @@ async function demoApi(action, d) {
     case 'event': return { ok: true, event: demoEvent(find(d.eventId) || demo.events[0]) };
     case 'listEvents': return { ok: true, events: demo.events.map(demoEvent), templates: demo.templates, notifyEmail: demo.notifyEmail };
     case 'weeklyConfig': if (d.sheetUrl !== undefined) demo.weekly = { sheetId: d.sheetUrl ? 'DEMO' : '', sheetName: d.sheetUrl ? '2026年九、十會所聚會安排' : '', lastSent: '', hour: 8 }; return { ok: true, ...demo.weekly };
+    case 'weeklySlot': return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光' };
+    case 'weeklyClaim': { const x = demo.wkSlots.find(y => y.r === Number(d.slot)); if (x.value) throw new Error('這一格剛剛已經有人填了：' + x.value); x.value = d.name; return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光', saved: d.name }; }
     case 'weeklySent': demo.weekly.lastSent = '2026-11-24 08:05'; return { ok: true, ...demo.weekly };
     case 'weeklyDigest': return { ok: true, config: demo.weekly, sundays: DEMO_WEEKLY };
     case 'setNotifyEmail': demo.notifyEmail = String(d.email || '').trim(); return { ok: true, notifyEmail: demo.notifyEmail };
@@ -723,7 +733,7 @@ async function main() {
   try {
     if (PARAMS.has('install')) return installFlow(); // 安裝說明頁不需要登入
     if (DEMO) addDemoMeeting();
-    const platformRoute = !['event', 'share', 'mydata', 'install', 'plan'].some(k => PARAMS.has(k)) && !(DEMO && PARAMS.get('demo'));
+    const platformRoute = !['event', 'share', 'mydata', 'install', 'plan', 'wk'].some(k => PARAMS.has(k)) && !(DEMO && PARAMS.get('demo'));
     // 已有通行證：不用等 LINE 初始化，馬上開始抓資料
     if (platformRoute && (DEMO || getSession())) BOOT = fetchBoot();
     if (!DEMO) {
@@ -736,6 +746,7 @@ async function main() {
     const shareId = new URLSearchParams(location.search).get('share');
     const planId = PARAMS.get('plan') || (DEMO && PARAMS.get('demo') === 'plan' ? 'E4' : '');
     if (PARAMS.has('mydata')) await myDataFlow();
+    else if (PARAMS.has('wk') || (DEMO && PARAMS.get('demo') === 'wk')) await weeklyClaimFlow();
     else if (planId) await planFlow(planId);
     else if (shareId) await forwardFlow(shareId);
     else if (eventId || demoMember) await memberFlow(eventId || 'E1');
@@ -2640,6 +2651,41 @@ async function sendWeekly(cfg, digest) {
   } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
 }
 
+/* ---------- 群組成員：點紅字「待安排」→ 填名字（寫回聚會安排試算表） ---------- */
+async function weeklyClaimFlow() {
+  const q = DEMO ? { gid: 0, md: '11/29', row: 6, slot: 6 } : { gid: PARAMS.get('wk'), md: PARAMS.get('md'), row: PARAMS.get('row'), slot: PARAMS.get('slot') };
+  view(loading());
+  drawWeeklyClaim(q, await api('weeklySlot', q));
+}
+function drawWeeklyClaim(q, r, saved) {
+  const want = Number(q.slot);
+  const open = r.slots.filter(x => !x.value);
+  document.title = `${r.content}・${r.md}`;
+  view(`<section class="solo">
+    ${ticket({ title: r.content, date: `${r.md}（日）${r.time || ''}`, place: '', desc: r.meeting, theme: 'service' }, `<div class="stub tally"><b>${r.slots.length - open.length}</b><span>／${r.slots.length} 位</span></div>`)}
+    ${saved ? `<p class="result-msg" style="text-align:center">✓ 已把「${esc(saved)}」填進聚會安排表，謝謝你！</p>` : ''}
+    <ol class="wk-slots">
+      ${r.slots.map((x, k) => `<li><span class="lb">${x.label ? esc(x.label) : `第 ${k + 1} 位`}</span>
+        ${x.value ? `<b>${esc(x.value)}</b>` : `<span class="row"><input data-slot="${x.r}" maxlength="20" placeholder="填名字" value="${x.r === want && !saved ? esc(r.myName || '') : ''}"><button class="btn send small" data-fill="${x.r}">填入</button></span>`}</li>`).join('')}
+    </ol>
+    <p class="help">${open.length ? '可以填自己，也可以幫別人填。填好會直接寫進聚會安排表。' : '這一項已經排滿了。'}</p>
+    ${!DEMO && liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
+  </section>`);
+  document.querySelectorAll('[data-fill]').forEach(b => b.onclick = async () => {
+    const input = document.querySelector(`[data-slot="${b.dataset.fill}"]`), name = input.value.trim();
+    if (!name) { toast('請填寫名字'); input.focus(); return; }
+    b.disabled = true; b.textContent = '填入中';
+    try {
+      const res = await api('weeklyClaim', { ...q, slot: b.dataset.fill, name });
+      drawWeeklyClaim(q, res, name);
+      // 從群組打開的：順便在群組說一聲
+      if (!DEMO && liff.isInClient() && ['group', 'room', 'utou'].includes((liff.getContext() || {}).type)) {
+        liff.sendMessages([{ type: 'text', text: `🙋 ${name} 負責 ${r.md}（日）${r.meeting}・${r.content}` }]).catch(() => {});
+      }
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = '填入'; if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
+  });
+}
+
 /** 一組可以左右滑的圖卡：本週日、下週日，每場聚會一張 */
 function buildWeeklyFlex(d) {
   const t = THEMES.service;
@@ -2664,12 +2710,19 @@ function buildWeeklyFlex(d) {
         ...head.map(i => ({ type: 'box', layout: 'vertical', backgroundColor: '#EAF3F4', cornerRadius: '8px', paddingAll: '8px', contents: [
           txt(`${i.content}：${plain(i) || '—'}`, { weight: 'bold', size: 'sm' }) ] })),
         ...body.slice(0, 20).map(i => {
-          const who = plain(i);
+          const slots = (i.slots || []).slice(0, 6);
+          const filled = i.people.length ? i.people.join('、') : i.labeled.filter(l => l.value).map(l => `${l.label} ${l.value}`).join('；');
+          // 每一個空格各一行紅字，點了就能填名字（寫回試算表）
+          const gaps = slots.length && m.gid !== undefined
+            ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}待安排${slots.length > 1 ? `（第 ${k + 1} 位）` : ''}・點我填名字`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
+                action: { type: 'uri', label: '填名字', uri: `https://liff.line.me/${LIFF_ID}?wk=${m.gid}&md=${encodeURIComponent(s.md)}&row=${i.row}&slot=${sl.r}` } }))
+            : (i.gap ? [txt('待安排', { size: 'xs', color: '#B03A2E', weight: 'bold' })] : []);
           return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
             txt(i.time.split(/[~～－-]/)[0], { size: 'xs', color: t.btn, weight: 'bold', flex: 0 }),
-            { type: 'box', layout: 'vertical', flex: 1, contents: [
+            { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
               txt(i.content),
-              ...(who ? [txt(who, { size: 'xs', color: /待安排/.test(who) && !i.people.length ? '#B03A2E' : t.muted, weight: /待安排/.test(who) ? 'bold' : 'regular' })] : []) ] } ] };
+              ...(filled ? [txt(filled, { size: 'xs', color: t.muted })] : []),
+              ...gaps ] } ] };
         }) ] },
     });
   }));
