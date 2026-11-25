@@ -851,18 +851,19 @@ function ensureReminderTrigger() {
 const WEEKLY_HOUR = 8;
 const DATE_CELL = /^\d{1,2}\/\d{1,2}$/;
 const WEEKLY_SHEET = '每週提醒';
-const WK = { ID: 0, OWNER: 1, NAME: 2, SHEET: 3, TITLE: 4, WEEKS: 5, SENT: 6, CREATED: 7 };
+const WK = { ID: 0, OWNER: 1, NAME: 2, SHEET: 3, TITLE: 4, WEEKS: 5, SENT: 6, CREATED: 7, DAY: 8, HOUR: 9, NOTIFIED: 10 };
+const WK_HEAD = ['代碼', '設定者 userId', '設定者名稱', '試算表 ID', '試算表名稱', '各分頁週數', '上次發送', '建立時間', '提醒星期(1=一…7=日)', '提醒時間(點)', '上次寄信'];
 
 function weeklySheet() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(WEEKLY_SHEET);
   if (!sh) {
     sh = ss.insertSheet(WEEKLY_SHEET);
-    sh.appendRow(['代碼', '設定者 userId', '設定者名稱', '試算表 ID', '試算表名稱', '各分頁週數', '上次發送', '建立時間']);
+    sh.appendRow(WK_HEAD);
     sh.setFrozenRows(1);
     sh.hideSheet();
     migrateWeekly(sh);
-  }
+  } else if (sh.getLastColumn() < WK_HEAD.length) sh.getRange(1, 1, 1, WK_HEAD.length).setValues([WK_HEAD]); // 補上新欄位
   return sh;
 }
 
@@ -882,8 +883,10 @@ function migrateWeekly(sh) {
 function weeklyRows() {
   const sh = weeklySheet(), v = sh.getDataRange().getValues();
   return v.slice(1).map((r, i) => ({ index: i + 2, id: String(r[WK.ID]), owner: String(r[WK.OWNER]), ownerName: String(r[WK.NAME]), sheetId: String(r[WK.SHEET]), sheetName: String(r[WK.TITLE]),
-    weeks: (() => { try { return JSON.parse(r[WK.WEEKS] || '{}'); } catch (e) { return {}; } })(), lastSent: r[WK.SENT] instanceof Date ? fmt(r[WK.SENT], 'yyyy-MM-dd HH:mm') : String(r[WK.SENT] || '') })).filter(x => x.id);
+    weeks: (() => { try { return JSON.parse(r[WK.WEEKS] || '{}'); } catch (e) { return {}; } })(), lastSent: r[WK.SENT] instanceof Date ? fmt(r[WK.SENT], 'yyyy-MM-dd HH:mm') : String(r[WK.SENT] || ''),
+    day: wkNum(r[WK.DAY], 2, 1, 7), hour: wkNum(r[WK.HOUR], WEEKLY_HOUR, 0, 23), notified: String(r[WK.NOTIFIED] || '') })).filter(x => x.id);
 }
+function wkNum(v, def, lo, hi) { const n = Number(v); return v === '' || v == null || isNaN(n) ? def : Math.max(lo, Math.min(hi, Math.round(n))); }
 function findWeekly(id) { const w = weeklyRows().find(x => x.id === String(id)); if (!w) throw new Error('找不到這個每週提醒，可能已經刪除'); return w; }
 function requireWeeklyOwner(user, w) { if (w.owner !== user.userId && !isPublisher(user.userId)) throw new Error('只有設定的人可以管理這個每週提醒'); }
 
@@ -923,7 +926,7 @@ function headerDates(hdr, first, head) {
 
 /* 新增／更新／刪除自己的每週提醒 */
 function weeklyList(user) {
-  return weeklyRows().filter(w => w.owner === user.userId).map(w => ({ id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent }));
+  return weeklyRows().filter(w => w.owner === user.userId).map(w => ({ id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent, day: w.day, hour: w.hour }));
 }
 function weeklyInspect(url) {
   const id = sheetIdOf(url);
@@ -937,14 +940,16 @@ function weeklySave(user, req) {
     const sh = weeklySheet();
     const weeks = {};
     Object.keys(req.weeks || {}).forEach(k => { weeks[k] = Math.max(0, Math.min(4, Number(req.weeks[k]) || 0)); });
+    const day = wkNum(req.day, 2, 1, 7), hour = wkNum(req.hour, WEEKLY_HOUR, 0, 23);
     if (req.id) {
       const w = findWeekly(req.id); requireWeeklyOwner(user, w);
       sh.getRange(w.index, WK.WEEKS + 1).setValue(JSON.stringify(weeks));
+      sh.getRange(w.index, WK.DAY + 1, 1, 2).setValues([[day, hour]]);
     } else {
       const info = weeklyInspect(req.sheetUrl);
       if (weeklyRows().some(w => w.owner === user.userId && w.sheetId === info.sheetId)) throw new Error('你已經設定過這份試算表了');
       info.tabs.forEach(t => { if (weeks[t.gid] === undefined) weeks[t.gid] = 2; });
-      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, rosterName(user) || user.displayName, info.sheetId, info.sheetName, JSON.stringify(weeks), '', new Date()]);
+      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, rosterName(user) || user.displayName, info.sheetId, info.sheetName, JSON.stringify(weeks), '', new Date(), day, hour, '']);
     }
     ensureWeeklyTrigger();
     return weeklyList(user);
@@ -1008,9 +1013,13 @@ function weeklyMeeting(t, v, h, first, col) {
   })) };
 }
 
+/** 每小時跑一次：寄給「設定的星期和時間」剛好是現在的人（同一小時只寄一次） */
 function weeklyTick() {
   const link = id => 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=' + encodeURIComponent(id);
+  const now = new Date(), day = Number(fmt(now, 'u')), hour = Number(fmt(now, 'H')), stamp = fmt(now, 'yyyy-MM-dd HH');
   weeklyRows().forEach(w => {
+    if (w.day !== day || w.hour !== hour || w.notified === stamp) return;
+    weeklySheet().getRange(w.index, WK.NOTIFIED + 1).setValue(stamp);
     const to = getNotifyEmail({ userId: w.owner });
     if (!to) return;
     let d;
@@ -1032,8 +1041,12 @@ function weeklyTick() {
 }
 
 function ensureWeeklyTrigger() {
-  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'weeklyTick')) return;
-  ScriptApp.newTrigger('weeklyTick').timeBased().onWeekDay(ScriptApp.WeekDay.TUESDAY).atHour(WEEKLY_HOUR).nearMinute(0).inTimezone('Asia/Taipei').create();
+  const props = PropertiesService.getScriptProperties();
+  const mine = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'weeklyTick');
+  if (mine.length && props.getProperty('WEEKLY_TRIGGER') === 'hourly') return;
+  mine.forEach(t => ScriptApp.deleteTrigger(t)); // 舊版是固定週二 8 點，改成每小時檢查各人設定的時間
+  ScriptApp.newTrigger('weeklyTick').timeBased().everyHours(1).create();
+  props.setProperty('WEEKLY_TRIGGER', 'hourly');
 }
 
 /* 群組裡的人點圖卡上紅字「待安排」→ 填上名字，直接寫回那份試算表的空格 */

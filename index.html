@@ -127,6 +127,9 @@
   .wk-slots input { flex: 1; min-width: 0; padding: 9px 10px; border: 1.5px solid var(--stamp); border-radius: 10px; font-size: 16px; }
   .wk-slots .btn.small { margin: 0; flex: none; width: auto; padding: 9px 16px; }
   .wk-slots li, .wk-slots .row { min-width: 0; }
+  .wk-when { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 14px; flex-wrap: wrap; }
+  .wk-when span { flex: 1; min-width: 70px; }
+  .wk-when select { padding: 7px 8px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--paper); font-size: 14px; color: var(--ink); }
   .wk-tabs { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 8px; }
   .wk-tabs li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
   .wk-tabs select { flex: none; padding: 7px 8px; border-radius: 10px; border: 1.5px solid var(--rule); background: var(--paper); font-size: 14px; color: var(--ink); }
@@ -608,7 +611,7 @@ const demo = {
   demo.events[0].remind = [168, 24, 1];
 })();
 demo.wkSlots = [{ r: 6, label: '', value: '' }, { r: 7, label: '', value: '' }, { r: 8, label: '', value: '' }];
-demo.weeklyList = [{ id: 'W1', sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', weeks: { 0: 2, 1: 1 }, lastSent: '' }];
+demo.weeklyList = [{ id: 'W1', sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', weeks: { 0: 2, 1: 1 }, lastSent: '', day: 2, hour: 8 }];
 const DEMO_WEEKLY = (() => {
   const prep = (md, label, which, a) => ({ md, label, which, meetings: [
     { name: '九、十會所主日預備聚會', gid: 0, span: '07:00–08:00', items: [
@@ -659,7 +662,7 @@ async function demoApi(action, d) {
     case 'listEvents': return { ok: true, events: demo.events.map(demoEvent), templates: demo.templates, notifyEmail: demo.notifyEmail };
     case 'weeklyList': return { ok: true, list: demo.weeklyList };
     case 'weeklyInspect': return { ok: true, sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', tabs: [{ gid: 0, name: '主日預備聚會', title: '九、十會所主日預備聚會' }, { gid: 1, name: '事奉交通', title: '九、十會所事奉交通' }] };
-    case 'weeklySave': if (d.id) demo.weeklyList.find(x => x.id === d.id).weeks = d.weeks; else demo.weeklyList.push({ id: 'W' + (demo.weeklyList.length + 1), sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', weeks: d.weeks, lastSent: '' }); return { ok: true, list: demo.weeklyList };
+    case 'weeklySave': if (d.id) Object.assign(demo.weeklyList.find(x => x.id === d.id), { weeks: d.weeks, day: d.day, hour: d.hour }); else demo.weeklyList.push({ id: 'W' + (demo.weeklyList.length + 1), sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', weeks: d.weeks, lastSent: '', day: d.day, hour: d.hour }); return { ok: true, list: demo.weeklyList };
     case 'weeklyRemove': demo.weeklyList = demo.weeklyList.filter(x => x.id !== d.id); return { ok: true, list: demo.weeklyList };
     case 'weeklySlot': return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光' };
     case 'weeklyClaim': { const x = demo.wkSlots.find(y => y.r === Number(d.slot)); if (x.value) throw new Error('這一格剛剛已經有人填了：' + x.value); x.value = d.name; return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光', saved: d.name }; }
@@ -1981,7 +1984,7 @@ const TOUR_STEPS = [
   { since: 1, tab: 'new', target: () => q1('[data-tab=sent]'), title: '已發布的活動',
     text: '發出去的活動都在這裡，你只會看到自己建立的。' },
   { since: 11, tab: 'sent', target: () => q1('#weekly-entry'), title: '每週聚會提醒',
-    text: '貼上你的聚會安排 Google 試算表，每種聚會可以選提醒接下來幾週。每週二早上 8 點寄信提醒你，按一下就把內容與人位發到群組；空著的位置會標紅，群組裡的人點了就能填名字。' },
+    text: '貼上你的聚會安排 Google 試算表，每種聚會可以選提醒接下來幾週，提醒的星期和時間也自己設定。時間到寄信提醒你，按一下就把內容與人位發到群組；空著的位置會標紅，群組裡的人點了就能填名字。' },
   { since: 7, tab: 'sent', target: () => q1('.cleanup') || q1('.stub-card.past'), title: '已結束的活動',
     text: '活動時間過了會變成灰色。上面會提醒有幾個已結束，按「選取已結束的活動」就能一次刪除。刪除後內容會保留成範本，在「新活動」照樣可以一鍵套用。' },
   { since: 6, tab: 'sent', target: () => q1('#sel-toggle'), title: '批次刪除活動',
@@ -2581,13 +2584,13 @@ function buildMeetingFlex(ev) {
 }
 
 /* ================= 每週聚會提醒（每個人都能設定） =================
-   貼上自己的聚會安排 Google 試算表，每個分頁（每種聚會）選要提醒幾週；每週二早上 8 點寄信提醒，一鍵把內容與人位發到群組 */
+   貼上自己的聚會安排 Google 試算表，每個分頁（每種聚會）選要提醒幾週；在自己設定的星期與時間寄信提醒，一鍵把內容與人位發到群組 */
 let WEEKLY_LIST = null;
 function addWeeklyEntry() {
   if (SELECTING || !$('panel')) return;
   const n = WEEKLY_LIST ? WEEKLY_LIST.length : 0;
   $('panel').insertAdjacentHTML('afterbegin', `<button class="weekly-entry" id="weekly-entry"><span class="ico" aria-hidden="true">📅</span>
-    <span><b>每週聚會提醒</b><small>${n ? `已設定 ${n} 份聚會安排表・每週二早上 8 點提醒你` : '貼上聚會安排試算表，自動整理接下來的內容和人位'}</small></span><span class="go" aria-hidden="true">›</span></button>`);
+    <span><b>每週聚會提醒</b><small>${n ? `已設定 ${n} 份聚會安排表・${WEEKLY_LIST.map(whenText).filter((x, i, a) => a.indexOf(x) === i).join('、')}提醒你` : '貼上聚會安排試算表，自動整理接下來的內容和人位'}</small></span><span class="go" aria-hidden="true">›</span></button>`);
   $('weekly-entry').onclick = () => go({ view: 'weekly' });
 }
 
@@ -2604,6 +2607,12 @@ function weeklyHtml(d) {
     </ol></section>`).join('')).join('');
 }
 const WEEK_OPTS = [0, 1, 2, 3, 4];
+const DAY_NAMES = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+const hourName = h => `${h < 6 ? '凌晨' : h < 12 ? '早上' : h === 12 ? '中午' : h < 18 ? '下午' : '晚上'} ${h <= 12 ? h : h - 12} 點`;
+const whenText = w => `每${DAY_NAMES[w.day || 2]}${hourName(w.hour ?? 8)}`;
+const whenPicker = w => `<div class="wk-when"><span>提醒時間</span>
+  <select id="wk-day">${DAY_NAMES.map((n, i) => i ? `<option value="${i}" ${i === (w.day || 2) ? 'selected' : ''}>每${n}</option>` : '').join('')}</select>
+  <select id="wk-hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === (w.hour ?? 8) ? 'selected' : ''}>${hourName(h)}</option>`).join('')}</select></div>`;
 const weeksSelect = (gid, n) => `<select data-wk-gid="${esc(gid)}">${WEEK_OPTS.map(k => `<option value="${k}" ${k === Number(n) ? 'selected' : ''}>${k ? `接下來 ${k} 週` : '不提醒'}</option>`).join('')}</select>`;
 
 async function renderWeekly() {
@@ -2619,7 +2628,7 @@ async function renderWeekly() {
 }
 
 function mailRowHtml() {
-  return `<p>每週二早上 8 點左右寄信到 <b>${NOTIFY_EMAIL ? esc(NOTIFY_EMAIL) : '（還沒設定 Email，收不到提醒）'}</b>　<a href="#" id="wk-mail">${NOTIFY_EMAIL ? '修改' : '設定'}</a></p><div id="wk-mail-box"></div>`;
+  return `<p>提醒信會寄到 <b>${NOTIFY_EMAIL ? esc(NOTIFY_EMAIL) : '（還沒設定 Email，收不到提醒）'}</b>　<a href="#" id="wk-mail">${NOTIFY_EMAIL ? '修改' : '設定'}</a></p><div id="wk-mail-box"></div>`;
 }
 function bindMailRow(redraw) {
   $('wk-mail').onclick = e => {
@@ -2635,14 +2644,15 @@ function bindMailRow(redraw) {
 function drawWeeklyList(inspect) {
   const list = WEEKLY_LIST || [];
   $('wk').innerHTML = `
-    <p class="help" style="margin-top:0">貼上你的聚會安排 Google 試算表，系統會自動找出每個分頁（每種聚會）的日期、流程和人位。每種聚會可以選要提醒接下來幾週，每週二早上 8 點寄信提醒你，按一下就發到群組。</p>
+    <p class="help" style="margin-top:0">貼上你的聚會安排 Google 試算表，系統會自動找出每個分頁（每種聚會）的日期、流程和人位。每種聚會可以選要提醒接下來幾週，提醒時間自己設定，時間到寄信提醒你，按一下就發到群組。</p>
     <div class="wk-set">${mailRowHtml()}</div>
     ${list.map(w => `<button class="weekly-entry" data-wk-open="${esc(w.id)}"><span class="ico" aria-hidden="true">📗</span>
-      <span><b>${esc(w.sheetName)}</b><small>${w.lastSent ? `上次發送 ${esc(w.lastSent)}` : '還沒發送過'}</small></span><span class="go" aria-hidden="true">›</span></button>`).join('')}
+      <span><b>${esc(w.sheetName)}</b><small>${whenText(w)}提醒・${w.lastSent ? `上次發送 ${esc(w.lastSent)}` : '還沒發送過'}</small></span><span class="go" aria-hidden="true">›</span></button>`).join('')}
     <div class="wk-set">
       ${inspect ? `<p><b>${esc(inspect.sheetName)}</b></p>
         <p class="help" style="margin:0 0 8px">找到 ${inspect.tabs.length} 種聚會，選每一種要提醒接下來幾週：</p>
         <ul class="wk-tabs">${inspect.tabs.map(t => `<li><span>${esc(t.title)}</span>${weeksSelect(t.gid, 2)}</li>`).join('')}</ul>
+        ${whenPicker({ day: 2, hour: 8 })}
         <div class="btn-row"><button class="btn send" id="wk-add-save">儲存</button><button class="btn plain" id="wk-add-cancel">取消</button></div>`
       : `<label for="wk-url"><b>＋ 新增聚會安排試算表</b></label>
         <div class="row"><input id="wk-url" type="url" inputmode="url" placeholder="貼上 Google 試算表的網址"><button class="btn plain small" id="wk-check">檢查</button></div>
@@ -2660,7 +2670,8 @@ function drawWeeklyList(inspect) {
   if ($('wk-add-cancel')) $('wk-add-cancel').onclick = () => drawWeeklyList();
   if ($('wk-add-save')) $('wk-add-save').onclick = async () => {
     const weeks = {}; document.querySelectorAll('[data-wk-gid]').forEach(x => { weeks[x.dataset.wkGid] = Number(x.value); });
-    try { WEEKLY_LIST = (await api('weeklySave', { sheetUrl: inspect.url, weeks })).list; toast(NOTIFY_EMAIL ? '已設定，每週二早上 8 點會提醒你' : '已設定。記得填 Email 才收得到提醒'); drawWeeklyList(); }
+    const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
+    try { WEEKLY_LIST = (await api('weeklySave', { sheetUrl: inspect.url, weeks, ...when })).list; toast(NOTIFY_EMAIL ? `已設定，${whenText(when)}會提醒你` : '已設定。記得填 Email 才收得到提醒'); drawWeeklyList(); }
     catch (e) { toast(e.message); }
   };
 }
@@ -2674,6 +2685,7 @@ function drawWeeklyOne(w, digest) {
       <p>資料來源：<a href="${esc(sheetUrl)}" target="_blank" rel="noopener">${esc(w.sheetName)}</a></p>
       ${mailRowHtml()}
       <div id="wk-weeks">${tabs ? `<ul class="wk-tabs">${tabs.map(t => `<li><span>${esc(t.title)}</span>${weeksSelect(t.gid, w.weeks[t.gid] === undefined ? 2 : w.weeks[t.gid])}</li>`).join('')}</ul>` : ''}</div>
+      ${whenPicker(w)}
       ${w.lastSent ? `<p class="muted" style="font-size:13px;margin:0">上次發送：${esc(w.lastSent)}</p>` : ''}
     </div>
     <div id="wk-digest">${digest ? weeklyHtml(digest) : loading()}</div>
@@ -2681,9 +2693,10 @@ function drawWeeklyOne(w, digest) {
     <p class="help">內容直接取自試算表；要修改請改試算表，再按「重新抓取」。</p>
     <button class="btn plain small danger" id="wk-remove" style="margin-top:18px">刪除這個提醒</button>`;
   bindMailRow(() => drawWeeklyOne(w, digest));
-  document.querySelectorAll('[data-wk-gid]').forEach(sel => sel.onchange = async () => {
+  document.querySelectorAll('[data-wk-gid], #wk-day, #wk-hour').forEach(sel => sel.onchange = async () => {
     const weeks = { ...w.weeks }; document.querySelectorAll('[data-wk-gid]').forEach(x => { weeks[x.dataset.wkGid] = Number(x.value); });
-    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
+    const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
+    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
     catch (e) { toast(e.message); }
   });
   $('wk-reload').onclick = () => { $('wk-digest').innerHTML = loading(); loadDigest(w); };
