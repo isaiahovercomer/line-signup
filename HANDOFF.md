@@ -1,0 +1,91 @@
+# LINE簡易活動登記建立平台：交接報告
+
+> 更新：2026-11-25。下次開新對話時，把這份檔案附上（或請 Claude 讀 repo 裡的 `HANDOFF.md`）就能接著做。
+
+---
+
+## 一、平台現在有什麼
+
+**入口**：https://liff.line.me/2012412693-a7phfbWa （網站 https://isaiahovercomer.github.io/line-signup/）
+
+### 1. 簡易登記（原本的功能）
+- 任何人都能建立活動：時間、地點（可連 Google 地圖、可貼地圖分享連結）、名額、截止、說明（最多 1000 字，圖卡上超過 300 字只放前段＋「看完整說明」）、圖片、色調、登記問題（自由填寫／下拉選單）。
+- 登記者第一次填姓名＋手機，之後一按就登記；可修改回答、取消登記、轉傳。
+- 接龍卡：登記後自動貼回群組。總人數會自動加上「同行／家人／兒童／人數」這類題目換算出的人數（數字、「兩位」、姓名都能換算）。
+- 活動前提醒：建立時勾選前 7 天／24 小時／1 小時，到時寄 Email 給建立者，一鍵把提醒卡發到群組。
+- 已發布：詳情、名單、統計、趨勢圖、編輯、停止登記、刪除、批次刪除；過期活動灰階；刪除後保留範本。
+- 管理員才看得到「成員」分頁；每個人可在「我的個人資料」自行刪除資料。
+- 其他：使用教學（TOUR_VERSION 11）、PWA、60 天免登入、先用快取秒開再背景更新、左上角圖示點回首頁。
+
+### 2. 聚會（流程＋服事配搭）
+- 另一種活動類型：時間細流、地點、各服事項目與人位，缺額標紅、可認領；可貼 LINE 上現成流程表自動帶入。
+
+### 3. 每週聚會提醒（每個人都能用）
+- 位置：「已發布」最上面的「📅 每週聚會提醒」。
+- 貼上 Google 試算表網址 → 自動辨識每個有日期列的分頁（一個分頁＝一種聚會：第一欄時間、第二欄項目、上方一列日期如 11/29）。
+- 每種聚會選提醒「接下來 0～4 週」；提醒的星期與時間由設定者自選（每小時檢查一次，同一小時只寄一封）。
+- 時間到寄 Email → 點按鈕選群組 → 發出可左右滑的圖卡（每個日期每場聚會一張）。
+- 圖卡樣式：區名是底色標籤、人名深色粗體、項目名稱淡色；每個空格各一行紅字「＋ 待安排・點我填名字」，點了可填名字並直接寫回試算表（三格就有三個欄位，不會覆蓋已有的名字），從群組點的會自動在群組說一聲；每張卡底部有「查看／修改安排表」。
+- 簡晨光目前的設定：「2026年九、十會所聚會安排」，主日預備聚會 2 週、事奉交通 1 週，每週二早上 8 點。
+- 別人的試算表要讓平台讀到：共用設成「知道連結的任何人」；要讓大家點紅字填名字：設成「編輯者」。
+
+---
+
+## 二、架構與帳號
+
+| 項目 | 值 |
+|---|---|
+| GitHub repo | `isaiahovercomer/line-signup`（main，GitHub Pages 自動部署） |
+| 最新 commit | `38d209f` |
+| LINE | Provider「CITC」，LINE Login channel `2012412693`（Published、2FA 關），LIFF `2012412693-a7phfbWa`（openid、profile、chat_message.write、shareTargetPicker） |
+| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 26 版** |
+| Web app 網址 | `https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec`（固定不變） |
+| 平台試算表 | 「活動報名」 ID `1oUiWXsK8W3JzcptAd2STYm1XQ3g4I4QFH_yhQRVzrZU` |
+| 聚會安排試算表 | ID `1F2c5ZF4Rt8KFaoSy3ojxl9wHT7lD3Z9ttmPFMHWTs8Q`（分頁：主日預備聚會、事奉交通） |
+| 管理員 | 「發布者」工作表 A 欄的 LINE userId（簡晨光 `U1dd725e738de8cec985abca16367bf4b`） |
+| 觸發器 | `remindTick` 每 15 分鐘（活動提醒，也會補建 weeklyTick）；`weeklyTick` 每小時（每週聚會提醒） |
+
+**平台試算表的工作表**：名單、活動、報名紀錄、發布者；隱藏的：登入（通行證）、範本、通知信箱（提醒 Email）、每週提醒（每人的試算表設定、週數、星期、時間）。
+
+---
+
+## 三、怎麼改、怎麼部署
+
+1. 改 `index.html`／`Code.gs`（單一檔案）。用預覽模式測：`index.html?demo&notour`；登記端 `?demo=member|bind|answer|already|full`；填名字頁 `?demo=wk`。Playwright 截圖 390×844。
+2. `git push` 到 main → GitHub Pages 自動上線（`gh api repos/isaiahovercomer/line-signup/actions/runs` 看狀態）。
+3. **後端交給 box（Simular 雲端電腦「main」）部署**，box 的 Chrome 已登入 Google：
+   ```
+   cd /workspace/deploy
+   node gas-deploy-raw.mjs 1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa https://raw.githubusercontent.com/isaiahovercomer/line-signup/<commit>/Code.gs [要順便執行的函式，例如 remindTick 或 setup]
+   ```
+   成功會印出「deployed 第 N 版」。其他工具：`gas-run.mjs`（執行函式）、`sheetcsv-raw.mjs <試算表ID> <分頁名>`（讀 CSV）、`page-text.mjs <網址>`（讀頁面文字）。
+4. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。
+
+---
+
+## 四、踩過的坑
+
+- box 的 Chrome 有其他對話開著的分頁（例如 Cloudflare 驗證頁）時，Playwright `connectOverCDP` 會卡住 → 改用 `*-raw.mjs`（原生 CDP，只連自己開的新分頁，用完關掉）。
+- Apps Script 頁面有 CSP：不能用 `waitForFunction`；選單要用真的滑鼠點（JS `click()` 無效）。
+- 個人 LINE 帳號不能由程式自動發到群組，一律「寄信提醒 → 本人按一下 shareTargetPicker」；要全自動得改用官方帳號（免費每月 200 則，發到群組依人數計）。
+- LINE 打開時跳出視窗、進群組時跳出視窗都做不到；最接近的是群組「公告」。
+- Flex 圖卡：單張約 30KB、輪播約 50KB；一行字中間不能插連結（網址要獨立成一行）。
+- 用詞一律「登記」；平台配色固定，活動圖卡色調可選。
+
+---
+
+## 五、還沒做／可以考慮
+
+- 官方帳號機器人（讓提醒全自動、加圖文選單）。
+- 活動詳情「複製公告文字」按鈕（貼到群組設為公告）。
+- 名額改用「含同行」的總人數判斷額滿（目前只算登記人數）。
+
+---
+
+## 六、下次新對話怎麼開始
+
+在 Claude 開一個新對話，附上這份 `HANDOFF.md`，然後貼：
+
+> 這是「LINE簡易活動登記建立平台」的交接報告（見附檔，repo isaiahovercomer/line-signup 裡也有 HANDOFF.md）。請先讀完，接著幫我：＿＿＿＿（要改的內容）。改完照報告的方式 push，後端交給 box 部署。
+
+只是小修改的話，也可以直接說「繼續 LINE 簡易活動登記平台，請讀 repo 裡的 HANDOFF.md」。
