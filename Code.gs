@@ -35,7 +35,7 @@ function setup() {
   ['C:C', 'L:L', 'M:M', 'N:N'].forEach(c => ss.getSheetByName(SH.EVENTS).getRange(c).setNumberFormat('@')); // 時間存成文字
   imageFolder();
   ensureReminderTrigger();
-  if (PropertiesService.getScriptProperties().getProperty('WEEKLY_SHEET')) ensureWeeklyTrigger();
+  weeklySheet(); ensureWeeklyTrigger();
 }
 
 function doGet() {
@@ -77,11 +77,14 @@ function doPost(e) {
         case 'deleteEvents': out = { ok: true, ...deleteEvents(user, req.eventIds) }; break;
         case 'plan':         out = { ok: true, ...planView(user, req.eventId) }; break;
         case 'claimRole':    out = { ok: true, ...claimRole(user, req.eventId, req.roleId, req.name) }; break;
-        case 'weeklyConfig': admin(); out = { ok: true, ...weeklyConfig(req.sheetUrl) }; break;
-        case 'weeklyDigest': admin(); out = { ok: true, ...weeklyDigest() }; break;
-        case 'weeklySlot':   out = { ok: true, ...weeklySlot(user, req.gid, req.md, req.row) }; break;
-        case 'weeklyClaim':  out = { ok: true, ...weeklyClaim(user, req.gid, req.md, req.row, req.slot, req.name) }; break;
-        case 'weeklySent':   admin(); out = { ok: true, ...weeklyConfig(undefined, true) }; break;
+        case 'weeklyList':    out = { ok: true, list: weeklyList(user) }; break;
+        case 'weeklyInspect': out = { ok: true, ...weeklyInspect(req.sheetUrl) }; break;
+        case 'weeklySave':    out = { ok: true, list: weeklySave(user, req) }; break;
+        case 'weeklyRemove':  out = { ok: true, list: weeklyRemove(user, req.id) }; break;
+        case 'weeklyDigest':  { const w = findWeekly(req.id); requireWeeklyOwner(user, w); out = { ok: true, ...weeklyDigest(w) }; break; }
+        case 'weeklySent':    out = { ok: true, list: weeklyMarkSent(user, req.id) }; break;
+        case 'weeklySlot':    out = { ok: true, ...weeklySlot(user, req.wid, req.gid, req.md, req.row) }; break;
+        case 'weeklyClaim':   out = { ok: true, ...weeklyClaim(user, req.wid, req.gid, req.md, req.row, req.slot, req.name) }; break;
         case 'listMembers':  admin(); out = { ok: true, members: listMembers() }; break;
         case 'addMember':    admin(); out = { ok: true, members: addMember(req.name, req.phone) }; break;
         case 'unbindMember': admin(); out = { ok: true, members: unbindMember(req.row, req.name) }; break;
@@ -667,6 +670,7 @@ function deleteMyData(user) {
     sessionSheet(); del(SESSION_SHEET, r => String(r[1]) === user.userId); // 通行證也一併刪除
     templateSheet(); del(TEMPLATE_SHEET, r => String(r[0]) === user.userId); // 自己建立的範本也一併刪除
     notifySheet(); del(NOTIFY_SHEET, r => String(r[0]) === user.userId);      // 提醒通知信箱也一併刪除
+    weeklySheet(); del(WEEKLY_SHEET, r => String(r[1]) === user.userId);      // 每週聚會提醒設定也一併刪除
     return { roster, logs };
   });
 }
@@ -806,7 +810,7 @@ function untilText(start) {
 }
 
 function remindTick() {
-  if (weeklyConfig().sheetId) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
+  if (weeklyRows().length) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
   const sh = sheet(SH.EVENTS), data = sh.getDataRange().getValues();
   const now = new Date();
   for (let i = 1; i < data.length; i++) {
@@ -840,104 +844,190 @@ function ensureReminderTrigger() {
   ScriptApp.newTrigger('remindTick').timeBased().everyMinutes(15).create();
 }
 
-/* ---------- 每週主日提醒 ----------
-   從「聚會安排」試算表（每個分頁：一列一個流程項目、一欄一個主日日期）抓出本週日與下週日的內容和人位。
-   每週二早上 8 點寄信給管理員，點信裡的按鈕就能把兩週的安排一次發到群組。 */
+/* ---------- 每週聚會提醒（每個人都能用） ----------
+   每個人貼上自己的「聚會安排」Google 試算表：每個分頁一種聚會，第一欄時間、第二欄項目、上方一列是日期（例如 11/29）。
+   每個分頁可以選要提醒接下來幾週（0＝不提醒）。每週二早上 8 點寄信給設定的人，點信裡的按鈕就能一次發到群組。
+   設定存在隱藏的「每週提醒」工作表，一人可以設定多份試算表。 */
 const WEEKLY_HOUR = 8;
 const DATE_CELL = /^\d{1,2}\/\d{1,2}$/;
+const WEEKLY_SHEET = '每週提醒';
+const WK = { ID: 0, OWNER: 1, NAME: 2, SHEET: 3, TITLE: 4, WEEKS: 5, SENT: 6, CREATED: 7 };
 
-function weeklyConfig(sheetUrl, markSent) {
+function weeklySheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(WEEKLY_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(WEEKLY_SHEET);
+    sh.appendRow(['代碼', '設定者 userId', '設定者名稱', '試算表 ID', '試算表名稱', '各分頁週數', '上次發送', '建立時間']);
+    sh.setFrozenRows(1);
+    sh.hideSheet();
+    migrateWeekly(sh);
+  }
+  return sh;
+}
+
+/** 舊版（只有管理員一份）的設定，搬到新表，歸給第一位管理員；事奉交通預設一週，其他兩週 */
+function migrateWeekly(sh) {
   const props = PropertiesService.getScriptProperties();
-  if (sheetUrl !== undefined) {
-    const m = String(sheetUrl || '').match(/\/d\/([\w-]{20,})/) || String(sheetUrl || '').match(/^([\w-]{20,})$/);
-    if (sheetUrl && !m) throw new Error('請貼上 Google 試算表的網址');
-    if (m) {
-      let name;
-      try { name = SpreadsheetApp.openById(m[1]).getName(); } catch (e) { throw new Error('打不開這份試算表，請確認平台擁有者的 Google 帳號可以檢視它'); }
-      props.setProperties({ WEEKLY_SHEET: m[1], WEEKLY_NAME: name });
-      ensureWeeklyTrigger();
-    } else {
-      props.setProperty('WEEKLY_SHEET', ''); props.deleteProperty('WEEKLY_NAME'); // 留空字串＝刻意關閉，不再套用預設
-      ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'weeklyTick').forEach(t => ScriptApp.deleteTrigger(t));
-    }
-  }
-  if (markSent) props.setProperty('WEEKLY_SENT', fmt(new Date(), 'yyyy-MM-dd HH:mm'));
-  let id = props.getProperty('WEEKLY_SHEET');
-  if (id === null && CONFIG.WEEKLY_SHEET) { // 第一次：用預設的試算表
-    id = CONFIG.WEEKLY_SHEET;
-    try { props.setProperties({ WEEKLY_SHEET: id, WEEKLY_NAME: SpreadsheetApp.openById(id).getName() }); } catch (e) { id = ''; }
-  }
-  return { sheetId: id || '', sheetName: props.getProperty('WEEKLY_NAME') || '', lastSent: props.getProperty('WEEKLY_SENT') || '', hour: WEEKLY_HOUR };
+  const id = props.getProperty('WEEKLY_SHEET') || (props.getProperty('WEEKLY_SHEET') === null ? CONFIG.WEEKLY_SHEET : '');
+  const owner = rows(SH.PUBLISHERS).map(r => String(r[0]).trim()).find(Boolean);
+  if (!id || !owner) return;
+  try {
+    const ss = SpreadsheetApp.openById(id), weeks = {};
+    weeklyTabs(ss).forEach(t => { weeks[t.gid] = /事奉/.test(t.name) ? 1 : 2; });
+    sh.appendRow([Utilities.getUuid().slice(0, 8), owner, '管理員', id, ss.getName(), JSON.stringify(weeks), props.getProperty('WEEKLY_SENT') || '', new Date()]);
+  } catch (e) { console.warn('搬移每週提醒設定失敗：' + e.message); }
 }
 
-/** 從今天起算的接下來幾個主日 */
-function nextSundays(n) {
-  const out = [], d = new Date(fmt(new Date(), "yyyy-MM-dd'T'00:00:00"));
-  while (Number(fmt(d, 'u')) !== 7) d.setDate(d.getDate() + 1);
-  for (let i = 0; i < n; i++) { out.push(new Date(d)); d.setDate(d.getDate() + 7); }
-  return out;
+function weeklyRows() {
+  const sh = weeklySheet(), v = sh.getDataRange().getValues();
+  return v.slice(1).map((r, i) => ({ index: i + 2, id: String(r[WK.ID]), owner: String(r[WK.OWNER]), ownerName: String(r[WK.NAME]), sheetId: String(r[WK.SHEET]), sheetName: String(r[WK.TITLE]),
+    weeks: (() => { try { return JSON.parse(r[WK.WEEKS] || '{}'); } catch (e) { return {}; } })(), lastSent: r[WK.SENT] instanceof Date ? fmt(r[WK.SENT], 'yyyy-MM-dd HH:mm') : String(r[WK.SENT] || '') })).filter(x => x.id);
+}
+function findWeekly(id) { const w = weeklyRows().find(x => x.id === String(id)); if (!w) throw new Error('找不到這個每週提醒，可能已經刪除'); return w; }
+function requireWeeklyOwner(user, w) { if (w.owner !== user.userId && !isPublisher(user.userId)) throw new Error('只有設定的人可以管理這個每週提醒'); }
+
+const sheetIdOf = url => { const m = String(url || '').match(/\/d\/([\w-]{20,})/) || String(url || '').match(/^([\w-]{20,})$/); return m ? m[1] : ''; };
+function openSchedule(id) {
+  try { return SpreadsheetApp.openById(id); }
+  catch (e) { throw new Error('打不開這份試算表。請到試算表右上角「共用」→ 一般存取權改成「知道連結的任何人」（要讓大家點紅字填名字，請選「編輯者」）'); }
 }
 
-function weeklyDigest() {
-  const cfg = weeklyConfig();
-  if (!cfg.sheetId) throw new Error('還沒設定聚會安排試算表');
-  const ss = SpreadsheetApp.openById(cfg.sheetId);
-  const sundays = nextSundays(2).map((d, i) => ({ date: fmt(d, 'yyyy-MM-dd'), md: fmt(d, 'M/d'), label: dayLabel(d), which: i ? '下週' : '本週', meetings: [] }));
-  ss.getSheets().forEach(sh => {
-    if (sh.isSheetHidden()) return;
+/** 找出有日期列的分頁 */
+function weeklyTabs(ss) {
+  return ss.getSheets().filter(sh => !sh.isSheetHidden()).map(sh => {
     const v = sh.getDataRange().getDisplayValues().map(r => r.map(c => String(c).trim()));
     const h = v.findIndex(r => r.some(c => DATE_CELL.test(c)));
-    if (h < 0) return;
-    const hdr = v[h], first = hdr.findIndex(c => DATE_CELL.test(c));
-    const head = v.slice(0, h).map(r => r.filter(Boolean).join(' ')).filter(Boolean).join(' ');
-    const name = (head.split(/負擔[：:]/)[0].replace(/人位安排|安排/g, '').trim()) || sh.getName();
-    const burden = (head.split(/負擔[：:]/)[1] || '').trim();
-    sundays.forEach(sun => {
-      const col = hdr.findIndex((c, i) => i >= first && c === sun.md);
-      if (col < 0) return;
-      const items = [];
-      for (let r = h + 1; r < v.length; r++) {
-        const row = v[r], time = row[0] || '', content = first > 1 ? row[1] : '', label = first > 2 ? row.slice(2, first).filter(Boolean).join(' ') : '';
-        const value = row[col] || '';
-        const usual = row.slice(first).some(Boolean); // 這一列在其他主日有排人，空著就算「待安排」
-        if (content) items.push({ row: r, time, content, parts: [] });
-        else if (!items.length || (!label && !value && !usual)) continue;
-        const it = items[items.length - 1];
-        if (time && !it.time) it.time = time;
-        if (label || value || usual) it.parts.push({ r, label, value, gap: !value && usual });
-      }
-      if (!items.length) return;
-      const times = items.map(x => x.time).filter(Boolean);
-      const span = times.length ? [times[0].split(/[~～－-]/)[0], times[times.length - 1].split(/[~～－-]/).pop()].join('–') : '';
-      sun.meetings.push({ sheet: sh.getName(), gid: sh.getSheetId(), name, burden, span, items: items.map(x => ({
-        row: x.row, time: x.time, content: x.content, open: x.parts.filter(p => p.gap).length,
-        slots: x.parts.filter(p => p.gap).map(p => ({ r: p.r, label: p.label })), // 每一個空格：圖卡上各自一個「點我填名字」
-        people: x.parts.filter(p => !p.label && p.value).map(p => p.value),
-        labeled: x.parts.filter(p => p.label).map(p => ({ label: p.label, value: p.value, gap: p.gap })),
-        gap: x.parts.some(p => p.gap) && !x.parts.some(p => !p.label && p.value),
-      })) });
+    return h < 0 ? null : { gid: sh.getSheetId(), name: sh.getName(), title: tabTitle(v, h, sh.getName()), sh, v, h };
+  }).filter(Boolean);
+}
+function tabTitle(v, h, fallback) {
+  const head = v.slice(0, h).map(r => r.filter(Boolean).join(' ')).filter(Boolean).join(' ');
+  return { name: (head.split(/負擔[：:]/)[0].replace(/人位安排|安排/g, '').trim()) || fallback, burden: (head.split(/負擔[：:]/)[1] || '').trim(), head };
+}
+
+/** 日期欄（只寫月/日）換成真正的日期：從標題的「2026年」或今年起算，月份變小就跨到下一年 */
+function headerDates(hdr, first, head) {
+  const now = new Date(), y0m = String(head || '').match(/(20\d\d)\s*年/);
+  const m0 = Number((hdr[first] || '').split('/')[0]);
+  let year = y0m ? Number(y0m[1]) : (m0 <= Number(fmt(now, 'M')) ? Number(fmt(now, 'yyyy')) : Number(fmt(now, 'yyyy')) - 1);
+  let prev = 0;
+  return hdr.map((c, i) => {
+    if (i < first || !DATE_CELL.test(c)) return null;
+    const [m, d] = c.split('/').map(Number);
+    if (prev && m < prev) year++;
+    prev = m;
+    return { col: i, md: c, date: new Date(year, m - 1, d) };
+  });
+}
+
+/* 新增／更新／刪除自己的每週提醒 */
+function weeklyList(user) {
+  return weeklyRows().filter(w => w.owner === user.userId).map(w => ({ id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent }));
+}
+function weeklyInspect(url) {
+  const id = sheetIdOf(url);
+  if (!id) throw new Error('請貼上 Google 試算表的網址');
+  const ss = openSchedule(id), tabs = weeklyTabs(ss);
+  if (!tabs.length) throw new Error('這份試算表裡找不到日期列。每個分頁上方要有一列日期，例如 11/29、12/6');
+  return { sheetId: id, sheetName: ss.getName(), tabs: tabs.map(t => ({ gid: t.gid, name: t.name, title: t.title.name })) };
+}
+function weeklySave(user, req) {
+  return withLock(() => {
+    const sh = weeklySheet();
+    const weeks = {};
+    Object.keys(req.weeks || {}).forEach(k => { weeks[k] = Math.max(0, Math.min(4, Number(req.weeks[k]) || 0)); });
+    if (req.id) {
+      const w = findWeekly(req.id); requireWeeklyOwner(user, w);
+      sh.getRange(w.index, WK.WEEKS + 1).setValue(JSON.stringify(weeks));
+    } else {
+      const info = weeklyInspect(req.sheetUrl);
+      if (weeklyRows().some(w => w.owner === user.userId && w.sheetId === info.sheetId)) throw new Error('你已經設定過這份試算表了');
+      info.tabs.forEach(t => { if (weeks[t.gid] === undefined) weeks[t.gid] = 2; });
+      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, rosterName(user) || user.displayName, info.sheetId, info.sheetName, JSON.stringify(weeks), '', new Date()]);
+    }
+    ensureWeeklyTrigger();
+    return weeklyList(user);
+  });
+}
+function weeklyRemove(user, id) {
+  return withLock(() => { const w = findWeekly(id); requireWeeklyOwner(user, w); weeklySheet().deleteRow(w.index); return weeklyList(user); });
+}
+function weeklyMarkSent(user, id) {
+  const w = findWeekly(id); requireWeeklyOwner(user, w);
+  weeklySheet().getRange(w.index, WK.SENT + 1).setValue(fmt(new Date(), 'yyyy-MM-dd HH:mm'));
+  return weeklyList(user);
+}
+
+/** 整理一份試算表接下來要提醒的內容：依日期分組，每個分頁只取自己設定的週數 */
+function weeklyDigest(w) {
+  const ss = openSchedule(w.sheetId);
+  const today = new Date(fmt(new Date(), "yyyy-MM-dd'T'00:00:00"));
+  const byDate = {};
+  weeklyTabs(ss).forEach(t => {
+    const n = w.weeks[t.gid] === undefined ? 2 : Number(w.weeks[t.gid]);
+    if (!n) return;
+    const { v, h } = t, hdr = v[h], first = hdr.findIndex(c => DATE_CELL.test(c));
+    const dates = headerDates(hdr, first, t.title.head + ' ' + w.sheetName).filter(d => d && d.date >= today).slice(0, n);
+    dates.forEach(dd => {
+      const meeting = weeklyMeeting(t, v, h, first, dd.col);
+      if (!meeting) return;
+      const key = fmt(dd.date, 'yyyy-MM-dd');
+      (byDate[key] = byDate[key] || { date: key, md: dd.md, label: dayLabel(dd.date), meetings: [] }).meetings.push(meeting);
     });
   });
-  return { config: cfg, sundays };
+  const days = Object.keys(byDate).sort().map(k => {
+    const diff = Math.round((new Date(k + 'T00:00:00') - today) / 86400000);
+    const left = 7 - Number(fmt(today, 'u')); // 到這週日還有幾天（週一～週日算一週）
+    return { ...byDate[k], which: diff <= left ? '本週' : diff <= left + 7 ? '下週' : '' };
+  });
+  return { config: { id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent }, sundays: days };
+}
+
+function weeklyMeeting(t, v, h, first, col) {
+  const items = [];
+  for (let r = h + 1; r < v.length; r++) {
+    const row = v[r], time = row[0] || '', content = first > 1 ? row[1] : '', label = first > 2 ? row.slice(2, first).filter(Boolean).join(' ') : '';
+    const value = row[col] || '';
+    const usual = row.slice(first).some(Boolean); // 這一列在其他日期有排人，空著就算「待安排」
+    if (content) items.push({ row: r, time, content, parts: [] });
+    else if (!items.length || (!label && !value && !usual)) continue;
+    const it = items[items.length - 1];
+    if (time && !it.time) it.time = time;
+    if (label || value || usual) it.parts.push({ r, label, value, gap: !value && usual });
+  }
+  if (!items.length) return null;
+  const times = items.map(x => x.time).filter(Boolean);
+  const span = times.length ? [times[0].split(/[~～－-]/)[0], times[times.length - 1].split(/[~～－-]/).pop()].join('–') : '';
+  return { sheet: t.name, gid: t.gid, name: t.title.name, burden: t.title.burden, span, items: items.map(x => ({
+    row: x.row, time: x.time, content: x.content, open: x.parts.filter(p => p.gap).length,
+    slots: x.parts.filter(p => p.gap).map(p => ({ r: p.r, label: p.label })), // 每一個空格：圖卡上各自一個「點我填名字」
+    people: x.parts.filter(p => !p.label && p.value).map(p => p.value),
+    labeled: x.parts.filter(p => p.label).map(p => ({ label: p.label, value: p.value, gap: p.gap })),
+    gap: x.parts.some(p => p.gap) && !x.parts.some(p => !p.label && p.value),
+  })) };
 }
 
 function weeklyTick() {
-  const cfg = weeklyConfig();
-  if (!cfg.sheetId) return;
-  let digest;
-  try { digest = weeklyDigest(); } catch (e) { console.warn('每週主日提醒：' + e.message); return; }
-  const link = 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=1';
-  const body = digest.sundays.map(s => '<h3 style="margin:16px 0 4px">' + s.which + '主日 ' + s.label + '</h3>' + (s.meetings.length ? s.meetings.map(m =>
-    '<p style="margin:4px 0"><b>' + m.name + '</b>' + (m.span ? '（' + m.span + '）' : '') + '<br>' + m.items.map(i =>
-      (i.time ? i.time + ' ' : '') + i.content + '：' + (i.people.join('、') || i.labeled.map(l => (l.label ? l.label + ' ' : '') + (l.value || '待安排')).join('；') || (i.gap ? '<span style="color:#B03A2E">待安排</span>' : '—'))).join('<br>') + '</p>').join('') : '<p>試算表裡沒有這一天的安排。</p>')).join('');
-  const to = rows(SH.PUBLISHERS).map(r => getNotifyEmail({ userId: String(r[0]).trim() })).filter(Boolean);
-  if (!to.length) return;
-  MailApp.sendEmail({
-    to: [...new Set(to)].join(','), name: 'LINE簡易活動登記',
-    subject: '⏰ 主日提醒已備好：' + digest.sundays.map(s => s.md).join('、') + '（' + cfg.sheetName + '）',
-    htmlBody: '<p>本週與下週主日的聚會內容和人位整理好了，按下面的按鈕、選群組就能發出。</p>'
-      + '<p><a href="' + link + '" style="display:inline-block;background:#2F3343;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發到群組</a></p>' + body
-      + '<p style="color:#888;font-size:12px">內容直接取自試算表「' + cfg.sheetName + '」；要修改請改試算表，再按一次按鈕就是最新的。</p>',
+  const link = id => 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=' + encodeURIComponent(id);
+  weeklyRows().forEach(w => {
+    const to = getNotifyEmail({ userId: w.owner });
+    if (!to) return;
+    let d;
+    try { d = weeklyDigest(w); } catch (e) { console.warn('每週提醒 ' + w.sheetName + '：' + e.message); return; }
+    if (!d.sundays.length) return;
+    const body = d.sundays.map(s => '<h3 style="margin:16px 0 4px">' + s.label + '</h3>' + s.meetings.map(m =>
+      '<p style="margin:4px 0"><b>' + m.name + '</b>' + (m.span ? '（' + m.span + '）' : '') + '<br>' + m.items.map(i =>
+        (i.time ? i.time + ' ' : '') + i.content + '：' + (i.people.join('、') || i.labeled.filter(l => l.value || l.gap).map(l => l.label + ' ' + (l.value || '待安排')).join('；') || (i.gap ? '<span style="color:#B03A2E">待安排</span>' : '—'))).join('<br>') + '</p>').join('')).join('');
+    try {
+      MailApp.sendEmail({
+        to, name: 'LINE簡易活動登記',
+        subject: '⏰ 聚會提醒已備好：' + d.sundays.map(s => s.md).join('、') + '（' + w.sheetName + '）',
+        htmlBody: '<p>接下來的聚會內容和人位整理好了，按下面的按鈕、選群組就能發出。</p>'
+          + '<p><a href="' + link(w.id) + '" style="display:inline-block;background:#2F3343;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發到群組</a></p>' + body
+          + '<p style="color:#888;font-size:12px">內容直接取自試算表「' + w.sheetName + '」；要修改請改試算表，再按一次按鈕就是最新的。</p>',
+      });
+    } catch (e) { console.warn('寄送每週提醒失敗：' + e.message); }
   });
 }
 
@@ -946,43 +1036,46 @@ function ensureWeeklyTrigger() {
   ScriptApp.newTrigger('weeklyTick').timeBased().onWeekDay(ScriptApp.WeekDay.TUESDAY).atHour(WEEKLY_HOUR).nearMinute(0).inTimezone('Asia/Taipei').create();
 }
 
-/* 群組裡的人點圖卡上紅字「待安排」→ 填上自己的名字，直接寫回聚會安排試算表的空格 */
-function weeklySlotCells(gid, md, row) {
-  const cfg = weeklyConfig();
-  if (!cfg.sheetId) throw new Error('還沒設定聚會安排試算表');
-  const sh = SpreadsheetApp.openById(cfg.sheetId).getSheets().find(x => String(x.getSheetId()) === String(gid));
+/* 群組裡的人點圖卡上紅字「待安排」→ 填上名字，直接寫回那份試算表的空格 */
+function weeklyForSlot(wid) {
+  if (wid) return findWeekly(wid);
+  // 舊圖卡（沒有帶提醒代碼）：用最早設定的那一份
+  const w = weeklyRows()[0]; if (!w) throw new Error('找不到這份聚會安排'); return w;
+}
+function weeklySlotCells(wid, gid, md, row) {
+  const w = weeklyForSlot(wid);
+  const sh = openSchedule(w.sheetId).getSheets().find(x => String(x.getSheetId()) === String(gid));
   if (!sh) throw new Error('找不到這個聚會的分頁，可能已經改名或刪除');
   const v = sh.getDataRange().getDisplayValues().map(r => r.map(c => String(c).trim()));
   const h = v.findIndex(r => r.some(c => DATE_CELL.test(c)));
   const hdr = v[h], first = hdr.findIndex(c => DATE_CELL.test(c));
   const col = hdr.findIndex((c, i) => i >= first && c === md);
   row = Number(row);
-  if (col < 0 || !(row > h) || !v[row] || !v[row][1]) throw new Error('試算表的格式改了，請請管理員重新發一次提醒');
+  if (col < 0 || !(row > h) || !v[row] || !v[row][1]) throw new Error('試算表的格式改了，請請負責人重新發一次提醒');
   const slots = [];
   for (let r = row; r < v.length && (r === row || !v[r][1]); r++) {
     const usual = v[r].slice(first).some(Boolean);
     if (r === row || usual) slots.push({ r, label: first > 2 ? v[r].slice(2, first).filter(Boolean).join(' ') : '', value: v[r][col], usual });
   }
-  const head = v.slice(0, h).map(r => r.filter(Boolean).join(' ')).filter(Boolean).join(' ');
-  const meeting = (head.split(/負擔[：:]/)[0].replace(/人位安排|安排/g, '').trim()) || sh.getName();
-  return { sh, col, slots, info: { meeting, md, time: v[row][0], content: v[row][1] } };
+  return { sh, col, slots, info: { meeting: tabTitle(v, h, sh.getName()).name, md, time: v[row][0], content: v[row][1] } };
 }
 
-function weeklySlot(user, gid, md, row) {
-  const { slots, info } = weeklySlotCells(gid, md, row);
+function weeklySlot(user, wid, gid, md, row) {
+  const { slots, info } = weeklySlotCells(wid, gid, md, row);
   return { ...info, slots: slots.filter(x => x.usual || x.value).map(x => ({ r: x.r, label: x.label, value: x.value })), myName: rosterName(user) || user.displayName };
 }
 
 /** 填一個空格；這格剛好被別人填了，就回報給使用者，不覆蓋 */
-function weeklyClaim(user, gid, md, row, slot, name) {
+function weeklyClaim(user, wid, gid, md, row, slot, name) {
   name = clip(String(name || '').trim(), 20);
   if (!name) throw new Error('請填寫名字');
   return withLock(() => {
-    const { sh, col, slots } = weeklySlotCells(gid, md, row);
+    const { sh, col, slots } = weeklySlotCells(wid, gid, md, row);
     const target = slots.find(x => x.r === Number(slot) && x.usual);
     if (!target) throw new Error('找不到這一格，請重新整理');
     if (target.value) throw new Error('這一格剛剛已經有人填了：' + target.value);
-    sh.getRange(target.r + 1, col + 1).setValue(name);
-    return { ...weeklySlot(user, gid, md, row), saved: name };
+    try { sh.getRange(target.r + 1, col + 1).setValue(name); }
+    catch (e) { throw new Error('這份試算表沒有開放編輯，請聯絡負責人'); }
+    return { ...weeklySlot(user, wid, gid, md, row), saved: name };
   });
 }
