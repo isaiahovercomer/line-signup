@@ -359,6 +359,7 @@
   .install .btn { margin-top: 18px; }
   .install-steps { text-align: left; background: var(--paper); border-radius: 14px; padding: 14px 18px 14px 38px; margin: 18px 0 0; line-height: 1.9; box-shadow: var(--shadow); }
   .install .small { font-size: 13px; margin-top: 14px; }
+  .app-ver { text-align: center; color: var(--ink-2); opacity: .6; font-size: 11px; margin: 18px 0 calc(14px + env(safe-area-inset-bottom)); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
   .page-foot { display: flex; justify-content: center; gap: 18px; }
   .page-foot .mydata-link { display: inline-block; }
   .mydata-link { display: block; text-align: center; margin: 22px auto 0; font-size: 13px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
@@ -517,12 +518,15 @@
 </head>
 <body>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
+<p class="app-ver" id="app-ver"></p>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 
 <script>
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
+// 版本號：每次改版都要更新（日期＋當天第幾版），顯示在每一頁最下面
+const APP_VERSION = 'v2026.11.26-1';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -531,6 +535,7 @@ const PARAMS = new URLSearchParams(location.search);
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
 
 const $app = document.getElementById('app');
+document.getElementById('app-ver').textContent = `版本 ${APP_VERSION}`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 /* ---------- 網址變成可以點的連結 ---------- */

@@ -59,7 +59,8 @@
    node gas-deploy-raw.mjs 1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa https://raw.githubusercontent.com/isaiahovercomer/line-signup/<commit>/Code.gs [要順便執行的函式，例如 remindTick 或 setup]
    ```
    成功會印出「deployed 第 N 版」。其他工具：`gas-run.mjs`（執行函式）、`sheetcsv-raw.mjs <試算表ID> <分頁名>`（讀 CSV）、`page-text.mjs <網址>`（讀頁面文字）。
-4. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。
+4. **每次改版都要更新 `index.html` 裡的 `APP_VERSION`**（格式 `v年.月.日-當天第幾版`，例如 `v2026.11.26-1`），會顯示在每一頁最下面。
+5. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。
 
 ---
 
