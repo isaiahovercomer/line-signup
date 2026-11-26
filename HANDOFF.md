@@ -90,3 +90,7 @@
 > 這是「LINE簡易活動登記建立平台」的交接報告（見附檔，repo isaiahovercomer/line-signup 裡也有 HANDOFF.md）。請先讀完，接著幫我：＿＿＿＿（要改的內容）。改完照報告的方式 push，後端交給 box 部署。
 
 只是小修改的話，也可以直接說「繼續 LINE 簡易活動登記平台，請讀 repo 裡的 HANDOFF.md」。
+
+
+## 版本號
+- 語意化版本 vX.Y.Z（`index.html` 的 `APP_VERSION`、`APP_DATE`），每頁最下面顯示「LINE簡易活動登記建立平台 vX.Y.Z（日期）」。改版時執行 `sh scripts/bump-version.sh`（新功能）或 `sh scripts/bump-version.sh patch`（修正），會一起更新日期與 `sw.js` 快取名稱。

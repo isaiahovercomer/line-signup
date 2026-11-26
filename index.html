@@ -525,8 +525,9 @@
 <script>
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
-// 版本號：每次改版都要更新（日期＋當天第幾版），顯示在每一頁最下面
-const APP_VERSION = 'v2026.11.26-1';
+// 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
+const APP_VERSION = '1.58.1';
+const APP_DATE = '2026/11/26';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -535,7 +536,7 @@ const PARAMS = new URLSearchParams(location.search);
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
 
 const $app = document.getElementById('app');
-document.getElementById('app-ver').textContent = `版本 ${APP_VERSION}`;
+document.getElementById('app-ver').textContent = `LINE簡易活動登記建立平台 v${APP_VERSION}（${APP_DATE}）`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 /* ---------- 網址變成可以點的連結 ---------- */
