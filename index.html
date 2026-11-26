@@ -526,7 +526,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.58.1';
+const APP_VERSION = '1.58.2';
 const APP_DATE = '2026/11/26';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -759,6 +759,21 @@ async function main() {
     const platformRoute = !['event', 'share', 'mydata', 'install', 'plan', 'wk'].some(k => PARAMS.has(k)) && !(DEMO && PARAMS.get('demo'));
     // 已有通行證：不用等 LINE 初始化，馬上開始抓資料
     if (platformRoute && (DEMO || getSession())) BOOT = fetchBoot();
+    // 平台：有通行證又有上次的資料 → 先畫出來，LINE 在背景初始化，不用等
+    if (!DEMO && platformRoute && getSession() && readCache()) {
+      const ready = liff.init({ liffId: LIFF_ID }).catch(e => console.warn(e));
+      await publisherFlow();
+      await ready;
+      return;
+    }
+    // 成員點圖卡：馬上顯示活動圖卡；有通行證就同時開始登記
+    const evId = PARAMS.get('event');
+    if (!DEMO && evId) {
+      const ev = cachedEvent(evId);
+      if (ev) paintPending(ev);
+      if (getSession()) EARLY_REG = api('register', { eventId: evId });
+      else api('event', { eventId: evId }).then(r => { if (r.event && !RESULT_SHOWN) { rememberEvent(r.event); paintPending(r.event); } }).catch(() => {});
+    }
     if (!DEMO) {
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn() && !getSession()) { liff.login({ redirectUri: location.href }); return; }
@@ -921,9 +936,28 @@ async function myDataFlow() {
   };
 }
 
+/* 成員登記：圖卡先出來（上次看過的或剛抓到的），蓋章結果隨後補上 */
+let EARLY_REG = null, RESULT_SHOWN = false, PENDING_PAINTED = false;
+const EV_KEY = 'signup.events';
+const cachedEvent = id => { try { return (JSON.parse(localStorage.getItem(EV_KEY) || '{}'))[id] || null; } catch (e) { return null; } };
+function rememberEvent(ev) {
+  if (!ev || !ev.id || DEMO) return;
+  try { const m = JSON.parse(localStorage.getItem(EV_KEY) || '{}'); delete m[ev.id]; m[ev.id] = ev; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 10)).forEach(x => delete m[x]); localStorage.setItem(EV_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function paintPending(ev) {
+  if (RESULT_SHOWN) return;
+  PENDING_PAINTED = true;
+  if (ev.title) document.title = ev.title;
+  view(`<section class="solo">${ticket(ev, `<div class="result-msg"><p class="muted">登記中…</p>${loading()}</div>`)}</section>`);
+}
 async function memberFlow(eventId) {
-  view(loading());
-  showResult(await api('register', { eventId }), eventId);
+  if (!PENDING_PAINTED) view(loading());
+  let r;
+  try { r = EARLY_REG ? await EARLY_REG : await api('register', { eventId }); }
+  catch (e) { if (!EARLY_REG) throw e; r = await api('register', { eventId }); } // 通行證過期等狀況：用 LINE 登入再試一次
+  RESULT_SHOWN = true;
+  rememberEvent(r.event);
+  showResult(r, eventId);
 }
 
 function showResult(r, eventId) {
@@ -1114,6 +1148,7 @@ async function publisherFlow() {
       ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
       writeCache();
       if (switched) render(); else softRefresh();
+      prefetchDetails();
     }).catch(e => toast(e.message));
     return;
   }
@@ -1122,6 +1157,7 @@ async function publisherFlow() {
   ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
   writeCache();
   restoreDraft(); firstPaint();
+  prefetchDetails();
 }
 
 /** 背景更新完：不重畫正在填的表單，只更新數字、範本與列表 */
@@ -1625,6 +1661,7 @@ function renderSentList() {
       ${e.plan && !e.plan.signup ? `<div class="count"><b>${planGap(e.plan) || '✓'}</b><small>${planGap(e.plan) ? '服事待補' : '服事排滿'}</small></div>`
         : `<div class="count"><b>${e.count}</b><small>${e.capacity ? `／${e.capacity} 人` : '人登記'}${hasGuests(e) ? `<br>共 ${totalOf(e)} 人` : ''}</small></div>`}
     </button>`).join('')}</div>`;
+  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('pointerdown', () => { if (!DETAIL_CACHE[b.dataset.open]) fetchDetail(b.dataset.open).catch(() => {}); }, { once: true }));
   panel.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
     if (!SELECTING) return go({ view: 'detail', id: b.dataset.open });
     const id = b.dataset.open;
@@ -1666,7 +1703,29 @@ function renderSentList() {
 
 /* ---------- 活動詳情 ---------- */
 /* 活動詳情：看過的直接用上次的資料先顯示；沒看過的先顯示圖卡，名單與統計隨後補上 */
-const DETAIL_CACHE = {};
+/* 詳情快取：存在手機上，下次打開 App 點進去也是秒開；同一個活動同時只抓一次 */
+const DETAIL_KEY = 'signup.detail';
+const DETAIL_CACHE = (() => { if (!CACHE_OK) return {}; try { return JSON.parse(localStorage.getItem(DETAIL_KEY) || '{}'); } catch (e) { return {}; } })();
+const DETAIL_PENDING = {};
+const saveDetails = () => {
+  if (!CACHE_OK) return;
+  try { const keep = Object.keys(DETAIL_CACHE).slice(-15); const o = {}; keep.forEach(k => { o[k] = DETAIL_CACHE[k]; }); localStorage.setItem(DETAIL_KEY, JSON.stringify(o)); } catch (e) {}
+};
+function fetchDetail(id) {
+  if (!DETAIL_PENDING[id]) DETAIL_PENDING[id] = api('eventDetail', { eventId: id })
+    .then(d => { delete DETAIL_CACHE[id]; DETAIL_CACHE[id] = d; saveDetails(); return d; })
+    .finally(() => setTimeout(() => { delete DETAIL_PENDING[id]; }, 0));
+  return DETAIL_PENDING[id];
+}
+/** 背景先把最近幾個活動的詳情抓好（一次兩個），點進去就不用等 */
+let PREFETCHED = false;
+function prefetchDetails() {
+  if (PREFETCHED || DEMO) return; PREFETCHED = true;
+  const ids = EVENTS.filter(e => !isPast(e)).slice(0, 6).map(e => e.id);
+  const run = async () => { while (ids.length) { const id = ids.shift(); try { await fetchDetail(id); } catch (e) {} } };
+  const go2 = () => { run(); run(); };
+  'requestIdleCallback' in window ? requestIdleCallback(go2, { timeout: 3000 }) : setTimeout(go2, 1500);
+}
 async function renderDetail(id) {
   const here = () => ROUTE.view === 'detail' && ROUTE.id === id;
   const cached = DETAIL_CACHE[id], ev0 = EVENTS.find(x => x.id === id);
@@ -1674,9 +1733,8 @@ async function renderDetail(id) {
   else view(`<div class="subbar"><button class="back" id="back">‹ 已發布</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? `／${ev0.capacity} 人` : '人登記'}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
   if (!cached) $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   let d;
-  try { d = await api('eventDetail', { eventId: id }); }
+  try { d = await fetchDetail(id); }
   catch (e) { toast(e.message); return; }
-  DETAIL_CACHE[id] = d;
   if (here()) drawDetail(d, !!cached);
 }
 
