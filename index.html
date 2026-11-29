@@ -536,7 +536,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.59.0';
+const APP_VERSION = '1.59.1';
 const APP_DATE = '2026/11/29';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -3112,8 +3112,40 @@ const hasGuests = ev => typeof ev.guests === 'number' && ev.guests > 0;
 const totalOf = ev => (ev.count || 0) + (hasGuests(ev) ? ev.guests : 0);
 const headcount = (ev, n = ev.count || 0) => hasGuests(ev) ? `登記 ${n} 人＋同行 ${ev.guests} 位＝共 ${n + ev.guests} 人` : `目前 ${n} 人登記`;
 
+/** 認領表模式的時段題（略過所屬小區等下拉題） */
+const claimSlotsOf = ev => (ev.questions || []).map((q, i) => qOpts(q).length ? null : ({
+  title: qText(q),
+  names: ((ev.claims && ev.claims[i]) || []).map(n => String(n || '').trim()).filter(Boolean),
+})).filter(Boolean);
+
+function claimRollCount(ev, names) {
+  const people = ev.count || (names || []).length || 0;
+  const claimed = claimSlotsOf(ev).filter(s => s.names.length).length;
+  const cap = ev.capacity ? `／名額 ${ev.capacity}` : '';
+  if (!people && !claimed) return `目前還沒有人認領${cap}`;
+  return `目前 ${people} 人登記，已認領 ${claimed} 個時段${cap}`;
+}
+
+function claimRollSections(ev, t, maxPer) {
+  return claimSlotsOf(ev).map((s, idx) => {
+    const n = s.names.length;
+    const shown = s.names.slice(0, maxPer).map(x => String(x).slice(0, 40));
+    const lines = n
+      ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [`…等 ${n} 人`] : [])
+      : ['（尚無）'];
+    return {
+      type: 'box', layout: 'vertical', spacing: 'xs', margin: idx ? 'lg' : 'none',
+      contents: [
+        { type: 'text', text: (s.title || '（未命名）').slice(0, 80), weight: 'bold', size: 'md', color: t.ink, wrap: true },
+        { type: 'text', text: lines.join('\n'), size: 'md', color: n ? t.ink : t.muted, wrap: true },
+      ],
+    };
+  });
+}
+
 function buildRollFlex(ev, names, who, verb = '登記了') {
   const t = themeOf(ev);
+  if (ev.claimList) return buildClaimRollFlex(ev, names, who, verb, t);
   const n = names.length;
   const MAX = 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
   const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
@@ -3142,6 +3174,46 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
       footer: flexButton('我也要登記', ev),
     },
   };
+}
+
+/** 認領表模式接龍：逐題列出所有時段，下面是已填的名字；空題標「（尚無）」 */
+function buildClaimRollFlex(ev, names, who, verb, t) {
+  const count = claimRollCount(ev, names);
+  // 時間／地點用 md，方便長者閱讀
+  const metaItem = (k, v, extra = {}) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+    { type: 'text', text: k, color: t.muted, size: 'md', flex: 0 },
+    { type: 'text', text: String(v), wrap: true, color: extra.color || t.ink, size: 'md', flex: 1, ...extra } ] });
+  const rollMeta = [];
+  if (ev.date) rollMeta.push(metaItem('時間', ev.date));
+  if (ev.place) {
+    const p = placeInfo(ev.place);
+    rollMeta.push(metaItem('地點', p.name + (p.url ? ' 📍' : ''), p.url ? { color: t.btn, decoration: 'underline', action: { type: 'uri', label: '開啟地圖', uri: p.url } } : {}));
+  }
+  if (shortTime(ev.deadline)) rollMeta.push(metaItem('截止', shortTime(ev.deadline)));
+  let maxPer = 12;
+  const make = () => ({
+    type: 'flex',
+    altText: `${who} ${verb}「${ev.title}」，${count}`.slice(0, 400),
+    contents: {
+      type: 'bubble', size: 'mega',
+      styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
+      body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
+        { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
+        ...(rollMeta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: rollMeta }] : []),
+        { type: 'text', text: count, size: 'md', color: t.muted, margin: 'md', wrap: true },
+        { type: 'separator', margin: 'lg', color: t.line },
+        { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
+      ] },
+      footer: flexButton('我也要登記', ev),
+    },
+  });
+  let msg = make();
+  // LINE 單張圖卡約 30KB；人多時減少每題顯示的名字
+  while (JSON.stringify(msg).length > 28000 && maxPer > 2) {
+    maxPer = Math.max(2, Math.floor(maxPer / 2));
+    msg = make();
+  }
+  return msg;
 }
 
 main();

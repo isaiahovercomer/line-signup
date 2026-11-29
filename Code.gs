@@ -329,9 +329,29 @@ function withStats(ev, log) {
   return out;
 }
 
-/** 認領表模式：只回傳各題已填的文字（不含電話、LINE 名稱、userId） */
+/** 認領表模式：只回傳各題已填的文字（不含電話、LINE 名稱、userId）。
+    時段題會在名字後附上該筆登記的「所屬小區」（若有），例如「簡晨光（新興）」。 */
+function districtQuestionIndex(qs) {
+  return (qs || []).findIndex(q => (q.options || []).length && /所屬?(小區|會所|大區)/.test(String((q && q.q) || '')));
+}
+function formatClaimName(text, district) {
+  text = String(text || '').trim();
+  district = String(district || '').trim();
+  if (!text) return '';
+  if (district && !/（[^）]+）\s*$|\([^)]+\)\s*$/.test(text)) text += '（' + district + '）';
+  return text.slice(0, MAX_ANSWER + 20);
+}
 function claimLists(ev, log) {
-  return (ev.questions || []).map((_, i) => log.map(r => String(answersOf(r)[i] || '').trim().slice(0, MAX_ANSWER)).filter(Boolean));
+  const qs = ev.questions || [];
+  const di = districtQuestionIndex(qs);
+  return qs.map((q, i) => log.map(r => {
+    const ans = answersOf(r);
+    const text = String(ans[i] || '').trim().slice(0, MAX_ANSWER);
+    if (!text) return '';
+    if ((q.options || []).length) return text; // 下拉題（所屬小區等）保持原值，前端不會當認領名單顯示
+    const district = di >= 0 && di !== i ? String(ans[di] || '').trim().slice(0, 30) : '';
+    return formatClaimName(text, district);
+  }).filter(Boolean));
 }
 
 /* 「同行人數」「帶幾位家人」「兒童姓名」這類題目：換算成人數，加到總人數 */
