@@ -536,7 +536,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.59.1';
+const APP_VERSION = '1.59.2';
 const APP_DATE = '2026/11/29';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -848,13 +848,14 @@ async function forwardFlow(id) {
   const { event } = await api('event', { eventId: id });
   if (!event) throw new Error('找不到這個活動，可能已經被刪除');
   document.title = event.title;
+  const asRoll = PARAMS.has('roll') || isClaimListEvent(event);
   view(`<section class="solo">
-    ${ticket(event, `<div class="result-msg"><p>把這個活動轉傳給其他群組或朋友。</p><p class="muted">可以一次勾選好幾個。</p></div>`)}
+    ${ticket(event, `<div class="result-msg"><p>${asRoll ? '把目前的認領名單轉傳給其他群組或朋友。' : '把這個活動轉傳給其他群組或朋友。'}</p><p class="muted">可以一次勾選好幾個。</p></div>`)}
     <button class="btn send" style="margin-top:18px" id="go">選擇群組或朋友</button>
     ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
     ${myDataLink()}
   </section>`);
-  $('go').onclick = async () => { if (await share(event) && liff.isInClient()) liff.closeWindow(); };
+  $('go').onclick = async () => { if (await share(event, asRoll ? 'roll' : 'event') && liff.isInClient()) liff.closeWindow(); };
 }
 
 /* ================= 成員：一鍵登記 ================= */
@@ -898,7 +899,23 @@ function installFlow() {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  addEventListener('load', () => {
+    const markReload = () => {
+      const key = 'sw-reloaded:' + APP_VERSION;
+      try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, '1'); } catch (e) {}
+      return true;
+    };
+    navigator.serviceWorker.register(`sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' })
+      .then(reg => reg.update())
+      .catch(() => {});
+    navigator.serviceWorker.addEventListener('message', ev => {
+      if (!ev.data || ev.data.type !== 'SW_UPDATED') return;
+      if (markReload()) location.reload();
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (markReload()) location.reload();
+    });
+  });
 }
 
 /* ================= 我的個人資料：查看與刪除 ================= */
@@ -956,6 +973,17 @@ function rememberEvent(ev) {
   if (!ev || !ev.id || DEMO) return;
   try { const m = JSON.parse(localStorage.getItem(EV_KEY) || '{}'); delete m[ev.id]; m[ev.id] = ev; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 10)).forEach(x => delete m[x]); localStorage.setItem(EV_KEY, JSON.stringify(m)); } catch (e) {}
 }
+const isClaimListEvent = ev => !!(ev && (ev.claimList || (ev.claims && ev.claims.length)));
+async function refreshEvent(ev) {
+  if (DEMO || !ev || !ev.id) return ev;
+  try {
+    const { event } = await api('event', { eventId: ev.id });
+    if (!event) return ev;
+    const merged = Object.assign({}, ev, event);
+    rememberEvent(merged);
+    return merged;
+  } catch (e) { return ev; }
+}
 function paintPending(ev) {
   if (RESULT_SHOWN) return;
   PENDING_PAINTED = true;
@@ -979,11 +1007,11 @@ function showResult(r, eventId) {
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
         `<div class="stamp land ${cls}" aria-hidden="true">${stamp}</div>`)}
       ${claimBoardHtml(ev)}
-      <button class="btn plain" style="margin-top:18px" id="fwd">分享給朋友</button>
+      <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? '把認領名單傳給朋友' : '分享給朋友'}</button>
       ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
       ${myDataLink()}
     </section>`);
-    $('fwd').onclick = () => share(ev);
+    $('fwd').onclick = () => share(ev, isClaimListEvent(ev) ? 'roll' : 'event');
   };
   const cap = ev.capacity ? `／${ev.capacity}` : '';
   switch (r.status) {
@@ -1033,8 +1061,9 @@ async function postRoll(ev, names, who, verb = '登記了') {
       const p = await liff.permission.query('chat_message.write').catch(() => null);
       if (p && p.state === 'prompt') await liff.permission.requestAll().catch(() => {});
     }
+    ev = await refreshEvent(ev);
     await liff.sendMessages([buildRollFlex(ev, names, who, verb)]);
-    say('已在聊天室更新登記名單');
+    say('已在聊天室更新認領／登記名單');
     return true;
   } catch (e) {
     say(`名單沒有貼到聊天室（${e.code ? e.code + '：' : ''}${e.message}）。登記本身已完成。`);
@@ -1065,7 +1094,7 @@ function addRepostButton(ev, names, who) {
   const box = document.querySelector('.solo');
   if (!box || !names || !names.length) return;
   const b = document.createElement('button');
-  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = '在群組貼出目前名單';
+  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = isClaimListEvent(ev) ? '在群組貼出最新認領名單' : '在群組貼出目前名單';
   b.onclick = async () => { b.disabled = true; const ok = await postRoll(ev, names, who); b.disabled = !!ok; };
   box.insertBefore(b, box.querySelector('.ticket').nextSibling); // 放在「回到聊天室」上面
 }
@@ -2984,12 +3013,17 @@ function addDemoMeeting() {
 }
 
 /* ================= 發送到群組 ================= */
-async function share(ev) {
+async function share(ev, kind) {
   if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return false; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
-    const res = await liff.shareTargetPicker([ev.plan ? buildMeetingFlex(ev) : buildFlex(ev)], { isMultiple: true });
+    ev = await refreshEvent(ev);
+    let msg;
+    if (kind === 'roll') msg = buildRollFlex(ev, [], '認領名單', '更新了');
+    else if (ev.plan) msg = buildMeetingFlex(ev);
+    else msg = buildFlex(ev);
+    const res = await liff.shareTargetPicker([msg], { isMultiple: true });
     toast(res ? '已發送到群組' : '已取消發送');
     return !!res;
   } catch (e) {
@@ -3019,14 +3053,14 @@ const flexDesc = (desc, t) => {
   return items.length === 1 ? { ...items[0], margin: 'lg' } : { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'xs', contents: items };
 };
 
-const flexButton = (label, ev) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
+const flexButton = (label, ev, opts = {}) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
   { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'box', layout: 'vertical', width: '6px', cornerRadius: '3px', backgroundColor: t.notch, contents: [] },
     { type: 'button', style: 'primary', color: t.btn, height: 'sm', flex: 1,
       action: { type: 'uri', label: String(label).slice(0, 20), uri: liffUrl(ev.id) } } ] },
-  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結
+  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結；接龍卡帶 roll=1，轉傳時仍用認領名單卡
   { type: 'button', style: 'link', height: 'sm', color: t.muted, margin: 'sm',
-    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) } } ] }; };
+    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
 
 function buildFlex(ev) {
   const t = themeOf(ev);
@@ -3145,7 +3179,7 @@ function claimRollSections(ev, t, maxPer) {
 
 function buildRollFlex(ev, names, who, verb = '登記了') {
   const t = themeOf(ev);
-  if (ev.claimList) return buildClaimRollFlex(ev, names, who, verb, t);
+  if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
   const n = names.length;
   const MAX = 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
   const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
@@ -3171,7 +3205,7 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: rows.length ? rows : [{ type: 'text', text: '—', color: t.muted }] },
       ] },
-      footer: flexButton('我也要登記', ev),
+      footer: flexButton('我也要登記', ev, { roll: true }),
     },
   };
 }
@@ -3204,7 +3238,7 @@ function buildClaimRollFlex(ev, names, who, verb, t) {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
       ] },
-      footer: flexButton('我也要登記', ev),
+      footer: flexButton('我也要登記', ev, { roll: true }),
     },
   });
   let msg = make();

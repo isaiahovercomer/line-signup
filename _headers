@@ -1,0 +1,9 @@
+# 避免 LINE 內建瀏覽器與 CDN 卡住舊的 index.html / sw.js
+/
+  Cache-Control: no-store
+
+/index.html
+  Cache-Control: no-store
+
+/sw.js
+  Cache-Control: no-store
