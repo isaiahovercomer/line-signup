@@ -537,7 +537,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.59.1';
+const APP_VERSION = '1.59.2';
 const APP_DATE = '2026/12/01';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -728,7 +728,7 @@ async function demoApi(action, d) {
 /* ---------- 平台通行證：登入一次，60 天內不用再登入 ---------- */
 const SESSION_KEY = 'signup.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
-const setSession = s => { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })) : (localStorage.removeItem(SESSION_KEY), localStorage.removeItem('signup.cache')); } catch (e) {} };
+const setSession = s => { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })) : (localStorage.removeItem(SESSION_KEY), localStorage.removeItem('signup.cache'), localStorage.removeItem('signup.detail'), localStorage.removeItem('signup.events')); } catch (e) {} };
 const DRAFT_KEY = 'signup.draft';
 
 /* ---------- 平台資料快取：先用上次的資料立刻畫面，背景再更新 ---------- */
@@ -1010,6 +1010,7 @@ function showResult(r, eventId) {
     case 'need_bind':   bindForm(eventId, ev); break;
     case 'need_answers': answerForm(eventId, ev, r.name); break;
     case 'not_found':   bindForm(eventId, ev, '名單裡找不到這組姓名和手機。請確認輸入正確，或聯絡主辦人把你加進名單。'); break;
+    case 'approval_required': done('等待確認', 'ink', '這筆既有名單須由管理員確認本人身分後綁定。', `請將 LINE 識別碼 ${esc(r.userId)} 提供給管理員，核准後再回來登記。`); break;
     case 'bound_other': done('待確認', 'ink', '這筆名單資料已經綁定另一個 LINE 帳號。', '請聯絡主辦人協助處理。'); break;
     default:            done('錯誤', 'ink', '收到無法辨識的回應。', '請稍後再試一次。');
   }
@@ -1140,7 +1141,7 @@ let draft = blankDraft();
 let editDraft = null;
 
 async function publisherFlow() {
-  const cache = readCache();
+  clearCache();
   const restoreDraft = () => { try { const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (saved) { draft = { ...blankDraft(), ...saved }; localStorage.removeItem(DRAFT_KEY); setTimeout(() => toast('已登入，內容都還在，按「發送到 LINE 群組」繼續'), 300); } } catch (e) {} };
   const remindId = PARAMS.get('remind');
   const firstPaint = () => {
@@ -1150,22 +1151,9 @@ async function publisherFlow() {
     if (!PARAMS.has('notour')) maybeStartTour();
   };
   if (!BOOT) BOOT = fetchBoot();
-  if (cache && cache.me && CACHE_OK) {
-    // 先用上次的資料畫出來，使用者可以馬上操作；新資料回來後只更新有變的部分
-    ME = cache.me; EVENTS = cache.events || []; TEMPLATES = cache.templates || []; NOTIFY_EMAIL = cache.notifyEmail || '';
-    restoreDraft(); firstPaint();
-    BOOT.then(([me, r]) => {
-      const switched = me.userId !== ME.userId || me.isAdmin !== ME.isAdmin;
-      ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
-      writeCache();
-      if (switched) render(); else softRefresh();
-    }).catch(e => toast(e.message));
-    return;
-  }
   view(loading());
   const [me, r] = await BOOT; // 任何人都能發布；ME.isAdmin 為 true 才看得到所有活動與成員名單
   ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
-  writeCache();
   restoreDraft(); firstPaint();
 }
 
@@ -1924,7 +1912,7 @@ function renderEdit(id) {
     if (questionProblem(editDraft)) { toast(questionProblem(editDraft)); return; }
     const b = $('save'); b.disabled = true; b.textContent = '儲存中';
     try {
-      await api('updateEvent', { eventId: id, event: toPayload(editDraft) });
+      await api('updateEvent', { eventId: id, event: { ...toPayload(editDraft), version: ev.version } });
       toast('已儲存變更。群組裡舊的圖卡不會變，需要的話再發送一次。');
       await refreshEvents();
       go({ view: 'detail', id });
@@ -2755,7 +2743,7 @@ function drawWeeklyOne(w, digest) {
     const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
     const controls = [...document.querySelectorAll('[data-wk-gid], #wk-day, #wk-hour')];
     controls.forEach(control => { control.disabled = true; });
-    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
+    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when, version: w.version })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
     catch (e) { toast(e.message); }
     finally { controls.forEach(control => { control.disabled = false; }); }
   });

@@ -126,7 +126,7 @@ function createSession(user) {
     const sh = sessionSheet();
     const data = sh.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) if (data[i][3] instanceof Date && data[i][3] < now) sh.deleteRow(i + 1); // 順手清掉過期的
-    sh.appendRow([token, user.userId, user.displayName, exp, now]);
+    sh.appendRow([token, user.userId, sheetText(user.displayName), exp, now]);
   });
   return { token, expires: exp.getTime() };
 }
@@ -168,6 +168,8 @@ function verifyIdToken(idToken) {
 function sheet(name) { return SpreadsheetApp.getActive().getSheetByName(name); }
 function rows(name) { const v = sheet(name).getDataRange().getValues(); v.shift(); return v; }
 function tz() { return Session.getScriptTimeZone(); }
+function sheetText(v) { return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v; }
+function assertVersion(expected, actual) { if (typeof expected !== 'string' || expected !== actual) throw new Error('資料已更新，請重新整理後再修改'); }
 function normPhone(v) { return String(v || '').replace(/\D/g, '').slice(-9); }
 function isTrue(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 function fmt(d, pattern) { return Utilities.formatDate(d, tz(), pattern || 'yyyy/MM/dd HH:mm'); }
@@ -229,6 +231,7 @@ function rowToEvent(r) {
     theme: cleanTheme(r[EV.THEME]),
     remind: cleanRemind(r[EV.REMIND]), reminded: cleanRemind(r[EV.REMINDED]),
     plan: cleanPlan(parseJson(r[EV.PLAN], null)),
+    version: String(r[EV.PLAN] || ''),
   };
 }
 
@@ -310,7 +313,7 @@ function logOf(eventId) { return rows(SH.LOG).filter(r => String(r[1]) === Strin
 function withStats(ev, log) {
   log = log || logOf(ev.id);
   const count = log.length;
-  return Object.assign({}, ev, { count, guests: guestsOf(ev, log), state: stateOf(ev, count) });
+  return Object.assign({}, ev, { count, guests: guestsOf(ev, log), state: stateOf(ev, count + (guestsOf(ev, log) || 0)) });
 }
 
 /* 「同行人數」「帶幾位家人」「兒童姓名」這類題目：換算成人數，加到總人數 */
@@ -334,6 +337,8 @@ function guestsFrom(questions, answersList) {
   return answersList.reduce((s, ans) => s + idx.reduce((t, i) => t + countPeople((ans || [])[i]), 0), 0);
 }
 function guestsOf(ev, log) { return guestsFrom(ev.questions, log.map(answersOf)); }
+function totalPeople(ev, answers) { return answers.length + (guestsFrom(ev.questions, answers) || 0); }
+function assertCapacity(ev, existing, answer) { if (ev.capacity && totalPeople(ev, existing.concat([answer])) > ev.capacity) throw new Error('同行人數超過剩餘名額，請修改回答'); }
 
 function cleanEventInput(ev) {
   const title = String(ev.title || '').trim();
@@ -407,7 +412,7 @@ function createEvent(user, input) {
     user.displayName + ' (' + user.userId + ')', new Date(), ev.capacity || '', ev.deadline,
     ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', '', ev.plan ? JSON.stringify(ev.plan) : ''];
   if (ev.plan) ensurePlanHeader();
-  sheet(SH.EVENTS).appendRow(row);
+  sheet(SH.EVENTS).appendRow(row.map(sheetText));
   return withStats(rowToEvent(row), []);
 }
 
@@ -416,7 +421,10 @@ function updateEvent(id, input) {
   return withLock(() => {
     const f = findEventRow(id);
     const sh = sheet(SH.EVENTS);
-    sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button]]);
+    assertVersion(input.version, String(f.row[EV.PLAN] || ''));
+    const existingAnswers = logOf(id).map(answersOf);
+    if (ev.capacity && totalPeople(ev, existingAnswers) > ev.capacity) throw new Error('現有登記人數超過名額，請調整名額或同行問題');
+    sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button].map(sheetText)]);
     sh.getRange(f.index, EV.CAP + 1, 1, 6).setValues([[ev.capacity || '', ev.deadline, ev.start, ev.end, JSON.stringify(ev.questions), ev.theme]]);
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
     if (ev.plan) ensurePlanHeader();
@@ -455,7 +463,7 @@ function saveTemplates(eventRows) {
     for (let i = data.length - 1; i >= 1; i--) {
       if (String(data[i][0]) === uid && String(data[i][1]) === ev.title) { sh.deleteRow(i + 1); data.splice(i, 1); }
     }
-    sh.appendRow([uid, ev.title, body, new Date()]);
+    sh.appendRow([uid, sheetText(ev.title), body, new Date()]);
     data.push([uid, ev.title, body, new Date()]);
   });
 }
@@ -488,7 +496,7 @@ function listEvents(user) {
     ev.creator = String(r[EV.CREATOR] || '').replace(/\s*\(U[0-9a-f]+\)\s*$/, '');
     ev.mine = creatorOf(r) === user.userId; // 套用舊活動時只列自己建立的
     const count = counts[ev.id] || 0;
-    return Object.assign(ev, { count, state: stateOf(ev, count) });
+    return withStats(ev, log.filter(r => String(r[1]) === ev.id));
   });
 }
 
@@ -573,7 +581,7 @@ function addMember(name, phone) {
     const sh = sheet(SH.ROSTER);
     const at = sh.getLastRow() + 1;
     sh.getRange(at, 2).setNumberFormat('@');
-    sh.getRange(at, 1, 1, 4).setValues([[name, digits, '', '']]);
+    sh.getRange(at, 1, 1, 4).setValues([[sheetText(name), digits, '', '']]);
     return listMembers();
   });
 }
@@ -612,7 +620,7 @@ function register(user, eventId, answers) {
     if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
     const log = logOf(ev.id);
     const lines = () => log.map(rollLine);
-    const state = stateOf(ev, log.length);
+    const state = stateOf(ev, totalPeople(ev, log.map(answersOf)));
 
     const rs = sheet(SH.ROSTER);
     const data = rs.getDataRange().getValues();
@@ -624,7 +632,7 @@ function register(user, eventId, answers) {
     }
 
     const name = String(data[idx][0]);
-    if (user.displayName && data[idx][3] !== user.displayName) rs.getRange(idx + 1, 4).setValue(user.displayName);
+    if (user.displayName && data[idx][3] !== user.displayName) rs.getRange(idx + 1, 4).setValue(sheetText(user.displayName));
 
     const mine = log.find(r => String(r[5]) === user.userId);
     if (mine) return { ok: true, status: 'already', name, event: withStats(ev, log), names: lines(), answers: answersOf(mine) };
@@ -632,7 +640,8 @@ function register(user, eventId, answers) {
     if (ev.questions.length && !Array.isArray(answers)) return { ok: true, status: 'need_answers', name, event: withStats(ev, log) };
 
     const { ans, readable } = cleanAnswers(ev, answers);
-    const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, readable, JSON.stringify(ans)];
+    assertCapacity(ev, log.map(answersOf), ans);
+    const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, readable, JSON.stringify(ans)].map(sheetText);
     sheet(SH.LOG).appendRow(entry);
     log.push(entry);
     return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines() };
@@ -695,7 +704,9 @@ function updateAnswers(user, eventId, answers) {
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][1]) === ev.id && String(data[i][5]) === user.userId) {
         const { ans, readable } = cleanAnswers(ev, answers);
-        sh.getRange(i + 1, 7, 1, 2).setValues([[readable, JSON.stringify(ans)]]);
+        const others = data.slice(1).filter((r, j) => j + 1 !== i && String(r[1]) === ev.id).map(answersOf);
+        assertCapacity(ev, others, ans);
+        sh.getRange(i + 1, 7, 1, 2).setValues([[sheetText(readable), JSON.stringify(ans)]]);
         const log = logOf(ev.id);
         return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine) };
       }
@@ -740,13 +751,12 @@ function bind(user, eventId, name, phone, answers) {
       // 第一次報名、名單上還沒有這個人：自動加入名單並綁定
       const at = rs.getLastRow() + 1;
       rs.getRange(at, 2).setNumberFormat('@');
-      rs.getRange(at, 1, 1, 4).setValues([[name, String(phone).replace(/\D/g, ''), user.userId, user.displayName]]);
+      rs.getRange(at, 1, 1, 4).setValues([[sheetText(name), String(phone).replace(/\D/g, ''), user.userId, sheetText(user.displayName)]]);
       return null;
     }
     const bound = String(data[idx][2]).trim();
     if (bound && bound !== user.userId) return { ok: true, status: 'bound_other', event: getEvent(eventId) };
-    rs.getRange(idx + 1, 3, 1, 2).setValues([[user.userId, user.displayName]]);
-    return null;
+    return { ok: true, status: 'approval_required', userId: user.userId, event: getEvent(eventId) };
   });
   return result || register(user, eventId, answers);
 }
@@ -809,7 +819,14 @@ function untilText(start) {
   return '還有 ' + Math.round(ms / 86400000) + ' 天';
 }
 
-function remindTick() {
+function reminderError(kind, id, message) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('提醒錯誤');
+  if (!sh) { sh = ss.insertSheet('提醒錯誤'); sh.appendRow(['時間', '類型', '代碼', '錯誤']); sh.hideSheet(); }
+  sh.appendRow([new Date(), sheetText(kind), sheetText(String(id)), sheetText(String(message).slice(0, 500))]);
+}
+function remindTick() { return withLock(remindTickLocked); }
+function remindTickLocked() {
   if (weeklyRows().length) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
   const sh = sheet(SH.EVENTS), data = sh.getDataRange().getValues();
   const now = new Date();
@@ -820,9 +837,8 @@ function remindTick() {
     const due = ev.remind.filter(h => now >= new Date(start.getTime() - h * 3600000));
     const notified = cleanRemind(r[EV.NOTIFIED]);
     if (!due.some(h => !notified.includes(h) && !ev.reminded.includes(h))) continue;
-    sh.getRange(i + 1, EV.NOTIFIED + 1).setValue(cleanRemind(notified.concat(due)).join(','));
     const to = getNotifyEmail({ userId: creatorOf(r) });
-    if (!to) continue;
+    if (!to) { reminderError('活動', ev.id, '未設定通知信箱'); continue; }
     const when = untilText(start);
     const link = 'https://liff.line.me/' + CONFIG.LIFF_ID + '?remind=' + encodeURIComponent(ev.id);
     const count = logOf(ev.id).length;
@@ -835,7 +851,8 @@ function remindTick() {
           + '<p><a href="' + link + '" style="display:inline-block;background:#3A6848;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發提醒到群組</a></p>'
           + '<p style="color:#888;font-size:12px">在手機上點按鈕會開啟 LINE，選群組就能送出提醒卡。不想再收到這類信，可在平台「新活動 → 提醒」清空 Email。</p>',
       });
-    } catch (e) { console.warn('寄送提醒失敗：' + e.message); }
+      sh.getRange(i + 1, EV.NOTIFIED + 1).setValue(cleanRemind(notified.concat(due)).join(','));
+    } catch (e) { reminderError('活動', ev.id, e.message); }
   }
 }
 
@@ -884,7 +901,7 @@ function weeklyRows() {
   const sh = weeklySheet(), v = sh.getDataRange().getValues();
   return v.slice(1).map((r, i) => ({ index: i + 2, id: String(r[WK.ID]), owner: String(r[WK.OWNER]), ownerName: String(r[WK.NAME]), sheetId: String(r[WK.SHEET]), sheetName: String(r[WK.TITLE]),
     weeks: (() => { try { return JSON.parse(r[WK.WEEKS] || '{}'); } catch (e) { return {}; } })(), lastSent: r[WK.SENT] instanceof Date ? fmt(r[WK.SENT], 'yyyy-MM-dd HH:mm') : String(r[WK.SENT] || ''),
-    day: wkNum(r[WK.DAY], 2, 1, 7), hour: wkNum(r[WK.HOUR], WEEKLY_HOUR, 0, 23), notified: String(r[WK.NOTIFIED] || '') })).filter(x => x.id);
+    created: r[WK.CREATED] instanceof Date ? r[WK.CREATED] : null, day: wkNum(r[WK.DAY], 2, 1, 7), hour: wkNum(r[WK.HOUR], WEEKLY_HOUR, 0, 23), notified: String(r[WK.NOTIFIED] || '') })).filter(x => x.id);
 }
 function wkNum(v, def, lo, hi) { const n = Number(v); return v === '' || v == null || isNaN(n) ? def : Math.max(lo, Math.min(hi, Math.round(n))); }
 function findWeekly(id) { const w = weeklyRows().find(x => x.id === String(id)); if (!w) throw new Error('找不到這個每週提醒，可能已經刪除'); return w; }
@@ -926,7 +943,7 @@ function headerDates(hdr, first, head) {
 
 /* 新增／更新／刪除自己的每週提醒 */
 function weeklyList(user) {
-  return weeklyRows().filter(w => w.owner === user.userId).map(w => ({ id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent, day: w.day, hour: w.hour }));
+  return weeklyRows().filter(w => w.owner === user.userId).map(w => ({ id: w.id, sheetId: w.sheetId, sheetName: w.sheetName, weeks: w.weeks, lastSent: w.lastSent, day: w.day, hour: w.hour, version: JSON.stringify([w.weeks, w.day, w.hour]) }));
 }
 function weeklyInspect(url) {
   const id = sheetIdOf(url);
@@ -943,13 +960,14 @@ function weeklySave(user, req) {
     const day = wkNum(req.day, 2, 1, 7), hour = wkNum(req.hour, WEEKLY_HOUR, 0, 23);
     if (req.id) {
       const w = findWeekly(req.id); requireWeeklyOwner(user, w);
+      assertVersion(req.version, JSON.stringify([w.weeks, w.day, w.hour]));
       sh.getRange(w.index, WK.WEEKS + 1).setValue(JSON.stringify(weeks));
       sh.getRange(w.index, WK.DAY + 1, 1, 2).setValues([[day, hour]]);
     } else {
       const info = weeklyInspect(req.sheetUrl);
       if (weeklyRows().some(w => w.owner === user.userId && w.sheetId === info.sheetId)) throw new Error('你已經設定過這份試算表了');
       info.tabs.forEach(t => { if (weeks[t.gid] === undefined) weeks[t.gid] = 2; });
-      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, rosterName(user) || user.displayName, info.sheetId, info.sheetName, JSON.stringify(weeks), '', new Date(), day, hour, '']);
+      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, sheetText(rosterName(user) || user.displayName), info.sheetId, sheetText(info.sheetName), JSON.stringify(weeks), '', new Date(), day, hour, '']);
     }
     ensureWeeklyTrigger();
     return weeklyList(user);
@@ -1014,16 +1032,20 @@ function weeklyMeeting(t, v, h, first, col) {
 }
 
 /** 每小時跑一次：寄給「設定的星期和時間」剛好是現在的人（同一小時只寄一次） */
-function weeklyTick() {
+function weeklyTick() { return withLock(weeklyTickLocked); }
+function weeklyTickLocked() {
   const link = id => 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=' + encodeURIComponent(id);
-  const now = new Date(), day = Number(fmt(now, 'u')), hour = Number(fmt(now, 'H')), stamp = fmt(now, 'yyyy-MM-dd HH');
+  const now = new Date(), day = Number(fmt(now, 'u')), hour = Number(fmt(now, 'H'));
   weeklyRows().forEach(w => {
-    if (w.day !== day || w.hour !== hour || w.notified === stamp) return;
-    weeklySheet().getRange(w.index, WK.NOTIFIED + 1).setValue(stamp);
+    let elapsed = ((day - w.day + 7) % 7) * 24 + hour - w.hour;
+    if (elapsed < 0) elapsed += 168;
+    const scheduled = new Date(now.getTime() - elapsed * 3600000);
+    const stamp = fmt(scheduled, 'yyyy-MM-dd HH');
+    if (w.notified === stamp || (w.created && w.created > scheduled)) return;
     const to = getNotifyEmail({ userId: w.owner });
-    if (!to) return;
+    if (!to) { reminderError('每週', w.id, '未設定通知信箱'); return; }
     let d;
-    try { d = weeklyDigest(w); } catch (e) { console.warn('每週提醒 ' + w.sheetName + '：' + e.message); return; }
+    try { d = weeklyDigest(w); } catch (e) { reminderError('每週', w.id, e.message); return; }
     if (!d.sundays.length) return;
     const body = d.sundays.map(s => '<h3 style="margin:16px 0 4px">' + s.label + '</h3>' + s.meetings.map(m =>
       '<p style="margin:4px 0"><b>' + m.name + '</b>' + (m.span ? '（' + m.span + '）' : '') + '<br>' + m.items.map(i =>
@@ -1036,7 +1058,8 @@ function weeklyTick() {
           + '<p><a href="' + link(w.id) + '" style="display:inline-block;background:#2F3343;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發到群組</a></p>' + body
           + '<p style="color:#888;font-size:12px">內容直接取自試算表「' + w.sheetName + '」；要修改請改試算表，再按一次按鈕就是最新的。</p>',
       });
-    } catch (e) { console.warn('寄送每週提醒失敗：' + e.message); }
+      weeklySheet().getRange(w.index, WK.NOTIFIED + 1).setValue(stamp);
+    } catch (e) { reminderError('每週', w.id, e.message); }
   });
 }
 
@@ -1087,7 +1110,7 @@ function weeklyClaim(user, wid, gid, md, row, slot, name) {
     const target = slots.find(x => x.r === Number(slot) && x.usual);
     if (!target) throw new Error('找不到這一格，請重新整理');
     if (target.value) throw new Error('這一格剛剛已經有人填了：' + target.value);
-    try { sh.getRange(target.r + 1, col + 1).setValue(name); }
+    try { sh.getRange(target.r + 1, col + 1).setValue(sheetText(name)); }
     catch (e) { throw new Error('這份試算表沒有開放編輯，請聯絡負責人'); }
     return { ...weeklySlot(user, wid, gid, md, row), saved: name };
   });
