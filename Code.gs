@@ -20,7 +20,11 @@ const HEADERS = {
 };
 
 // 「活動」工作表的欄位位置（從 0 開始）
-const EV = { ID: 0, TITLE: 1, DATE: 2, PLACE: 3, DESC: 4, IMAGE: 5, BUTTON: 6, OPEN: 7, CREATOR: 8, CREATED: 9, CAP: 10, DEADLINE: 11, START: 12, END: 13, QUESTIONS: 14, THEME: 15, REMIND: 16, REMINDED: 17, NOTIFIED: 18, PLAN: 19 };
+const EV = { ID: 0, TITLE: 1, DATE: 2, PLACE: 3, DESC: 4, IMAGE: 5, BUTTON: 6, OPEN: 7, CREATOR: 8, CREATED: 9, CAP: 10, DEADLINE: 11, START: 12, END: 13, QUESTIONS: 14, THEME: 15, REMIND: 16, REMINDED: 17, NOTIFIED: 18, PLAN: 19 , CLAIM: 20 };
+const MAX_QUESTIONS = 10;
+const MAX_Q_TEXT = 80;
+const MAX_Q_OPTION = 30;
+const MAX_ANSWER = 100;
 
 /** 建立工作表並補齊標題列；更新程式後再執行一次也安全（第一次會要求雲端硬碟權限，用來存上傳的圖片） */
 function setup() {
@@ -200,10 +204,10 @@ function fmtRange(start, end) {
 /** 問題存成 { q, options }；options 有值就是下拉選單。舊資料只有文字也能讀 */
 function cleanQuestions(list) {
   return (Array.isArray(list) ? list : []).map(x => {
-    const q = String(typeof x === 'string' ? x : (x && x.q) || '').trim().slice(0, 40);
-    const options = [...new Set((x && Array.isArray(x.options) ? x.options : []).map(o => String(o || '').trim().slice(0, 30)).filter(Boolean))].slice(0, 60);
+    const q = String(typeof x === 'string' ? x : (x && x.q) || '').trim().slice(0, MAX_Q_TEXT);
+    const options = [...new Set((x && Array.isArray(x.options) ? x.options : []).map(o => String(o || '').trim().slice(0, MAX_Q_OPTION)).filter(Boolean))].slice(0, 60);
     return { q, options };
-  }).filter(x => x.q).slice(0, 5);
+  }).filter(x => x.q).slice(0, MAX_QUESTIONS);
 }
 
 /** 圖卡色調代碼（顏色定義在網頁那邊）；沒填或不認得就用經典色 */
@@ -229,6 +233,7 @@ function rowToEvent(r) {
     theme: cleanTheme(r[EV.THEME]),
     remind: cleanRemind(r[EV.REMIND]), reminded: cleanRemind(r[EV.REMINDED]),
     plan: cleanPlan(parseJson(r[EV.PLAN], null)),
+    claimList: isTrue(r[EV.CLAIM]),
   };
 }
 
@@ -236,6 +241,11 @@ function rowToEvent(r) {
    { signup: 是否同時開放登記, flow: [{ start, end, title, loc, person, subs: [{ text, person }] }],
      roles: [{ id, name, count, names: [], team, note, claim, children: [同樣格式] }] } */
 const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+/** 寫入試算表前避免公式注入：開頭是 = + - @ 的值前面加撇號 */
+function safeSheetText(v) {
+  const s = String(v == null ? '' : v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
 const hhmm = v => (/^\d{2}:\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : '');
 function cleanRole(r, depth) {
   r = r || {};
@@ -295,6 +305,10 @@ function ensurePlanHeader() {
   const c = sheet(SH.EVENTS).getRange(1, EV.PLAN + 1);
   if (!c.getValue()) c.setValue('流程配搭').setFontWeight('bold');
 }
+function ensureClaimHeader() {
+  const c = sheet(SH.EVENTS).getRange(1, EV.CLAIM + 1);
+  if (!c.getValue()) c.setValue('認領表模式').setFontWeight('bold');
+}
 
 /** 活動狀態：open 報名中、full 額滿、ended 已過截止時間、closed 主辦人停止 */
 function stateOf(ev, count) {
@@ -310,7 +324,34 @@ function logOf(eventId) { return rows(SH.LOG).filter(r => String(r[1]) === Strin
 function withStats(ev, log) {
   log = log || logOf(ev.id);
   const count = log.length;
-  return Object.assign({}, ev, { count, guests: guestsOf(ev, log), state: stateOf(ev, count) });
+  const out = Object.assign({}, ev, { count, guests: guestsOf(ev, log), state: stateOf(ev, count) });
+  if (ev.claimList) out.claims = claimLists(ev, log);
+  return out;
+}
+
+/** 認領表模式：只回傳各題已填的文字（不含電話、LINE 名稱、userId）。
+    時段題會在名字後附上該筆登記的「所屬小區」（若有），例如「簡晨光（新興）」。 */
+function districtQuestionIndex(qs) {
+  return (qs || []).findIndex(q => (q.options || []).length && /所屬?(小區|會所|大區)/.test(String((q && q.q) || '')));
+}
+function formatClaimName(text, district) {
+  text = String(text || '').trim();
+  district = String(district || '').trim();
+  if (!text) return '';
+  if (district && !/（[^）]+）\s*$|\([^)]+\)\s*$/.test(text)) text += '（' + district + '）';
+  return text.slice(0, MAX_ANSWER + 20);
+}
+function claimLists(ev, log) {
+  const qs = ev.questions || [];
+  const di = districtQuestionIndex(qs);
+  return qs.map((q, i) => log.map(r => {
+    const ans = answersOf(r);
+    const text = String(ans[i] || '').trim().slice(0, MAX_ANSWER);
+    if (!text) return '';
+    if ((q.options || []).length) return text; // 下拉題（所屬小區等）保持原值，前端不會當認領名單顯示
+    const district = di >= 0 && di !== i ? String(ans[di] || '').trim().slice(0, 30) : '';
+    return formatClaimName(text, district);
+  }).filter(Boolean));
 }
 
 /* 「同行人數」「帶幾位家人」「兒童姓名」這類題目：換算成人數，加到總人數 */
@@ -356,6 +397,7 @@ function cleanEventInput(ev) {
     theme: cleanTheme(ev.theme),
     remind: start ? cleanRemind(ev.remind) : [],
     plan: cleanPlan(ev.plan),
+    claimList: !!ev.claimList,
   };
 }
 
@@ -405,8 +447,10 @@ function createEvent(user, input) {
   const id = 'E' + fmt(new Date(), 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
   const row = [id, ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button, true,
     user.displayName + ' (' + user.userId + ')', new Date(), ev.capacity || '', ev.deadline,
-    ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', '', ev.plan ? JSON.stringify(ev.plan) : ''];
+    ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', '', ev.plan ? JSON.stringify(ev.plan) : '',
+    ev.claimList ? true : ''];
   if (ev.plan) ensurePlanHeader();
+  if (ev.claimList) ensureClaimHeader();
   sheet(SH.EVENTS).appendRow(row);
   return withStats(rowToEvent(row), []);
 }
@@ -421,6 +465,8 @@ function updateEvent(id, input) {
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
     if (ev.plan) ensurePlanHeader();
     sh.getRange(f.index, EV.PLAN + 1).setValue(ev.plan ? JSON.stringify(ev.plan) : '');
+    ensureClaimHeader();
+    sh.getRange(f.index, EV.CLAIM + 1).setValue(ev.claimList ? true : '');
     // 開始時間改了，提醒重新算
     if (normTime(f.row[EV.START]) !== ev.start) sh.getRange(f.index, EV.REMINDED + 1, 1, 2).setValues([['', '']]);
     return withStats(getEvent(id));
@@ -451,7 +497,7 @@ function saveTemplates(eventRows) {
     const uid = creatorOf(r), ev = rowToEvent(r);
     if (!uid || !ev.title) return;
     const body = JSON.stringify({ title: ev.title, place: ev.place, desc: ev.desc, image: ev.image, button: ev.button,
-      capacity: ev.capacity, questions: ev.questions, theme: ev.theme, plan: ev.plan });
+      capacity: ev.capacity, questions: ev.questions, theme: ev.theme, plan: ev.plan, claimList: ev.claimList });
     for (let i = data.length - 1; i >= 1; i--) {
       if (String(data[i][0]) === uid && String(data[i][1]) === ev.title) { sh.deleteRow(i + 1); data.splice(i, 1); }
     }
@@ -632,7 +678,7 @@ function register(user, eventId, answers) {
     if (ev.questions.length && !Array.isArray(answers)) return { ok: true, status: 'need_answers', name, event: withStats(ev, log) };
 
     const { ans, readable } = cleanAnswers(ev, answers);
-    const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, readable, JSON.stringify(ans)];
+    const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, safeSheetText(readable), JSON.stringify(ans)];
     sheet(SH.LOG).appendRow(entry);
     log.push(entry);
     return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines() };
@@ -678,7 +724,7 @@ function deleteMyData(user) {
 /** 依活動問題整理回答：下拉選單只收選項裡的答案；readable 是給試算表看的「我可以預備：三杯雞｜所屬大區：10大區」 */
 function cleanAnswers(ev, answers) {
   const ans = ev.questions.map((q, i) => {
-    const a = String((answers || [])[i] || '').trim().slice(0, 100);
+    const a = String((answers || [])[i] || '').trim().slice(0, MAX_ANSWER);
     return q.options.length && !q.options.includes(a) ? '' : a;
   });
   const readable = ev.questions.map((q, i) => ans[i] ? q.q.replace(/[？?]\s*$/, '') + '：' + ans[i] : '').filter(Boolean).join('｜');
@@ -695,7 +741,7 @@ function updateAnswers(user, eventId, answers) {
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][1]) === ev.id && String(data[i][5]) === user.userId) {
         const { ans, readable } = cleanAnswers(ev, answers);
-        sh.getRange(i + 1, 7, 1, 2).setValues([[readable, JSON.stringify(ans)]]);
+        sh.getRange(i + 1, 7, 1, 2).setValues([[safeSheetText(readable), JSON.stringify(ans)]]);
         const log = logOf(ev.id);
         return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine) };
       }
