@@ -537,7 +537,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.60.0';
+const APP_VERSION = '1.60.1';
 const APP_DATE = '2026/12/01';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -2877,6 +2877,8 @@ function drawWeeklyClaim(q, r, saved) {
         const msg = buildWeeklyFlex(res.digest);
         msg.altText = `🙋 ${name} 負責 ${r.md} ${r.content}｜最新聚會安排`.slice(0, 400);
         if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.wk-slots'));
+      } else if (!DEMO && liff.isInClient() && ['group', 'room', 'utou'].includes((liff.getContext() || {}).type)) {
+        liff.sendMessages([{ type: 'text', text: `🙋 ${name} 負責 ${r.md}（日）${r.meeting}・${r.content}` }]).catch(() => {}); // 後端還是舊版時的備案
       }
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = '填入'; if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
   });
