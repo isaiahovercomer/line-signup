@@ -1089,6 +1089,9 @@ function weeklyClaim(user, wid, gid, md, row, slot, name) {
     if (target.value) throw new Error('這一格剛剛已經有人填了：' + target.value);
     try { sh.getRange(target.r + 1, col + 1).setValue(name); }
     catch (e) { throw new Error('這份試算表沒有開放編輯，請聯絡負責人'); }
-    return { ...weeklySlot(user, wid, gid, md, row), saved: name };
+    SpreadsheetApp.flush();
+    let digest = null; // 填完後的最新圖卡內容，讓填的人直接貼回群組
+    try { digest = weeklyDigest(weeklyForSlot(wid)); } catch (e) {}
+    return { ...weeklySlot(user, wid, gid, md, row), saved: name, digest };
   });
 }

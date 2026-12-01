@@ -537,7 +537,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.59.0';
+const APP_VERSION = '1.60.0';
 const APP_DATE = '2026/12/01';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -682,7 +682,7 @@ async function demoApi(action, d) {
     case 'weeklySave': if (d.id) Object.assign(demo.weeklyList.find(x => x.id === d.id), { weeks: d.weeks, day: d.day, hour: d.hour }); else demo.weeklyList.push({ id: 'W' + (demo.weeklyList.length + 1), sheetId: 'DEMO', sheetName: '2026年九、十會所聚會安排', weeks: d.weeks, lastSent: '', day: d.day, hour: d.hour }); return { ok: true, list: demo.weeklyList };
     case 'weeklyRemove': demo.weeklyList = demo.weeklyList.filter(x => x.id !== d.id); return { ok: true, list: demo.weeklyList };
     case 'weeklySlot': return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光' };
-    case 'weeklyClaim': { const x = demo.wkSlots.find(y => y.r === Number(d.slot)); if (x.value) throw new Error('這一格剛剛已經有人填了：' + x.value); x.value = d.name; return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光', saved: d.name }; }
+    case 'weeklyClaim': { const x = demo.wkSlots.find(y => y.r === Number(d.slot)); if (x.value) throw new Error('這一格剛剛已經有人填了：' + x.value); x.value = d.name; return { ok: true, meeting: '九、十會所主日預備聚會', md: '11/29', time: '07:10~07:20', content: '三分鐘申言操練', slots: demo.wkSlots, myName: '簡晨光', saved: d.name, digest: { config: { id: 'W1', sheetId: 'DEMO' }, sundays: DEMO_WEEKLY } }; }
     case 'weeklySent': demo.weeklyList.find(x => x.id === d.id).lastSent = '2026-11-24 08:05'; return { ok: true, list: demo.weeklyList };
     case 'weeklyDigest': { const w = demo.weeklyList.find(x => x.id === d.id);
       const days = DEMO_WEEKLY.map((s, k) => ({ ...s, meetings: s.meetings.filter(m => k < (w.weeks[m.gid] ?? 2)) })).filter(s => s.meetings.length);
@@ -2603,7 +2603,17 @@ function drawPlanPage(r) {
   document.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
     if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = `以「${me}」認領？再按一次`; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '我來補位'; } }, 4000); return; }
     b.disabled = true; b.textContent = '認領中';
-    try { const res = await api('claimRole', { eventId: ev.id, roleId: b.dataset.claim }); toast(res.status === 'already' ? '你已經在這個項目裡了' : '已認領，謝謝你！'); drawPlanPage(res); }
+    try {
+      const res = await api('claimRole', { eventId: ev.id, roleId: b.dataset.claim });
+      toast(res.status === 'already' ? '你已經在這個項目裡了' : '已認領，謝謝你！');
+      drawPlanPage(res);
+      // 認領成功就把最新的流程配搭圖卡再傳到群組
+      if (res.status !== 'already' && res.event) {
+        const msg = buildMeetingFlex(res.event);
+        msg.altText = `🙋 ${me} 補位了｜${res.event.title} 最新配搭`.slice(0, 400);
+        if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.btn-row'));
+      }
+    }
     catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '我來補位'; }
   });
 }
@@ -2815,6 +2825,26 @@ async function sendWeekly(w, digest) {
   } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
 }
 
+/* 填了名字之後，把最新的圖卡再貼回群組：從群組點進來的直接以本人名義貼出；
+   從 LINE 外面或一對一以外打開的，給一個按鈕用群組選單發送 */
+async function postUpdatedCard(msg) {
+  if (DEMO) { toast('預覽模式：正式版會把最新的圖卡貼回群組'); return true; }
+  const ctx = liff.isInClient() ? liff.getContext() : null;
+  if (ctx && ['group', 'room', 'utou'].includes(ctx.type)) {
+    try { await liff.sendMessages([msg]); toast('已把最新的圖卡貼回群組'); return true; } catch (e) { console.warn(e); }
+  }
+  return false;
+}
+function offerPostButton(msg, anchor) {
+  if (!anchor || document.getElementById('post-latest')) return;
+  anchor.insertAdjacentHTML('afterend', `<button class="btn send" id="post-latest" style="margin-top:12px">把最新的圖卡發到群組</button>`);
+  $('post-latest').onclick = async () => {
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    try { const res = await liff.shareTargetPicker([msg], { isMultiple: true }); if (res) { $('post-latest').remove(); sentSheet({ title: '已發送最新圖卡', actions: [{ label: '完成' }] }); } }
+    catch (e) { toast('發送失敗：' + e.message); }
+  };
+}
+
 /* ---------- 群組成員：點紅字「待安排」→ 填名字（寫回聚會安排試算表） ---------- */
 async function weeklyClaimFlow() {
   const q = DEMO ? { wid: 'W1', gid: 0, md: '11/29', row: 6, slot: 6 } : { wid: PARAMS.get('s') || '', gid: PARAMS.get('wk'), md: PARAMS.get('md'), row: PARAMS.get('row'), slot: PARAMS.get('slot') };
@@ -2842,9 +2872,11 @@ function drawWeeklyClaim(q, r, saved) {
     try {
       const res = await api('weeklyClaim', { ...q, slot: b.dataset.fill, name });
       drawWeeklyClaim(q, res, name);
-      // 從群組打開的：順便在群組說一聲
-      if (!DEMO && liff.isInClient() && ['group', 'room', 'utou'].includes((liff.getContext() || {}).type)) {
-        liff.sendMessages([{ type: 'text', text: `🙋 ${name} 負責 ${r.md}（日）${r.meeting}・${r.content}` }]).catch(() => {});
+      // 每填一次就把最新的圖卡再傳出去（填好的名字會出現在卡上，紅字少一格）
+      if (res.digest && res.digest.sundays && res.digest.sundays.length) {
+        const msg = buildWeeklyFlex(res.digest);
+        msg.altText = `🙋 ${name} 負責 ${r.md} ${r.content}｜最新聚會安排`.slice(0, 400);
+        if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.wk-slots'));
       }
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = '填入'; if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
   });
