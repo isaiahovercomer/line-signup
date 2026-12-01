@@ -537,7 +537,7 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.59.0';
+const APP_VERSION = '1.59.1';
 const APP_DATE = '2026/12/01';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1159,7 +1159,6 @@ async function publisherFlow() {
       ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
       writeCache();
       if (switched) render(); else softRefresh();
-      prefetchDetails();
     }).catch(e => toast(e.message));
     return;
   }
@@ -1168,7 +1167,6 @@ async function publisherFlow() {
   ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
   writeCache();
   restoreDraft(); firstPaint();
-  prefetchDetails();
 }
 
 /** 背景更新完：不重畫正在填的表單，只更新數字、範本與列表 */
@@ -1280,7 +1278,7 @@ function eventForm(d) {
       <div id="r-mail"></div>
     </div>
     <div class="group"><h2>內容</h2>
-      <label class="field"><span>說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
+      <label class="field"><span>說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶甚麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
       <div class="field"><span>圖片</span>
         <div class="img-pick">
           <label class="btn plain small">上傳圖片<input type="file" accept="image/*" id="img-file" hidden></label>
@@ -1678,7 +1676,6 @@ function renderSentList() {
       ${e.plan && !e.plan.signup ? `<div class="count"><b>${planGap(e.plan) || '✓'}</b><small>${planGap(e.plan) ? '服事待補' : '服事排滿'}</small></div>`
         : `<div class="count"><b>${e.count}</b><small>${e.capacity ? `／${e.capacity} 人` : '人登記'}${hasGuests(e) ? `<br>共 ${totalOf(e)} 人` : ''}</small></div>`}
     </button>`).join('')}</div>`;
-  panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('pointerdown', () => { if (!DETAIL_CACHE[b.dataset.open]) fetchDetail(b.dataset.open).catch(() => {}); }, { once: true }));
   panel.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
     if (!SELECTING) return go({ view: 'detail', id: b.dataset.open });
     const id = b.dataset.open;
@@ -1719,40 +1716,18 @@ function renderSentList() {
 }
 
 /* ---------- 活動詳情 ---------- */
-/* 活動詳情：看過的直接用上次的資料先顯示；沒看過的先顯示圖卡，名單與統計隨後補上 */
-/* 詳情快取：存在手機上，下次打開 App 點進去也是秒開；同一個活動同時只抓一次 */
-const DETAIL_KEY = 'signup.detail';
-const DETAIL_CACHE = (() => { if (!CACHE_OK) return {}; try { return JSON.parse(localStorage.getItem(DETAIL_KEY) || '{}'); } catch (e) { return {}; } })();
-const DETAIL_PENDING = {};
-const saveDetails = () => {
-  if (!CACHE_OK) return;
-  try { const keep = Object.keys(DETAIL_CACHE).slice(-15); const o = {}; keep.forEach(k => { o[k] = DETAIL_CACHE[k]; }); localStorage.setItem(DETAIL_KEY, JSON.stringify(o)); } catch (e) {}
-};
-function fetchDetail(id) {
-  if (!DETAIL_PENDING[id]) DETAIL_PENDING[id] = api('eventDetail', { eventId: id })
-    .then(d => { delete DETAIL_CACHE[id]; DETAIL_CACHE[id] = d; saveDetails(); return d; })
-    .finally(() => setTimeout(() => { delete DETAIL_PENDING[id]; }, 0));
-  return DETAIL_PENDING[id];
-}
-/** 背景先把最近幾個活動的詳情抓好（一次兩個），點進去就不用等 */
-let PREFETCHED = false;
-function prefetchDetails() {
-  if (PREFETCHED || DEMO) return; PREFETCHED = true;
-  const ids = EVENTS.filter(e => !isPast(e)).slice(0, 6).map(e => e.id);
-  const run = async () => { while (ids.length) { const id = ids.shift(); try { await fetchDetail(id); } catch (e) {} } };
-  const go2 = () => { run(); run(); };
-  'requestIdleCallback' in window ? requestIdleCallback(go2, { timeout: 3000 }) : setTimeout(go2, 1500);
-}
+/* 每次開啟詳情都向伺服器驗證權限，不保存登記名單。 */
+try { localStorage.removeItem('signup.detail'); } catch (e) {}
+function fetchDetail(id) { return api('eventDetail', { eventId: id }); }
 async function renderDetail(id) {
   const here = () => ROUTE.view === 'detail' && ROUTE.id === id;
-  const cached = DETAIL_CACHE[id], ev0 = EVENTS.find(x => x.id === id);
-  if (cached) drawDetail(cached);
-  else view(`<div class="subbar"><button class="back" id="back">‹ 已發布</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? `／${ev0.capacity} 人` : '人登記'}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
-  if (!cached) $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
+  const ev0 = EVENTS.find(x => x.id === id);
+  view(`<div class="subbar"><button class="back" id="back">‹ 已發布</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? `／${ev0.capacity} 人` : '人登記'}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
+  $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   let d;
   try { d = await fetchDetail(id); }
   catch (e) { toast(e.message); return; }
-  if (here()) drawDetail(d, !!cached);
+  if (here()) drawDetail(d, false);
 }
 
 function drawDetail(d, keepScroll) {
@@ -1802,7 +1777,7 @@ function drawDetail(d, keepScroll) {
   if ($('copy-plan')) $('copy-plan').onclick = () => copyText(planText(ev), '已複製流程與配搭');
   if ($('toggle')) $('toggle').onclick = async () => {
     $('toggle').disabled = true;
-    try { await api('setOpen', { eventId: ev.id, open: !ev.open }); toast(ev.open ? '已停止登記' : '已重新開放登記'); delete DETAIL_CACHE[ev.id]; renderDetail(ev.id); }
+    try { await api('setOpen', { eventId: ev.id, open: !ev.open }); toast(ev.open ? '已停止登記' : '已重新開放登記'); renderDetail(ev.id); }
     catch (e) { toast(e.message); $('toggle').disabled = false; }
   };
   if ($('copy')) $('copy').onclick = () => copyText(
@@ -1842,7 +1817,7 @@ async function sendReminder(ev) {
     b.disabled = false;
     sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] });
     await refreshEvents();
-    delete DETAIL_CACHE[ev.id]; renderDetail(ev.id);
+    renderDetail(ev.id);
   } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
 }
 
@@ -1952,7 +1927,7 @@ function renderEdit(id) {
       await api('updateEvent', { eventId: id, event: toPayload(editDraft) });
       toast('已儲存變更。群組裡舊的圖卡不會變，需要的話再發送一次。');
       await refreshEvents();
-      delete DETAIL_CACHE[id]; go({ view: 'detail', id });
+      go({ view: 'detail', id });
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = '儲存變更'; }
   };
 }
@@ -2778,8 +2753,11 @@ function drawWeeklyOne(w, digest) {
   document.querySelectorAll('[data-wk-gid], #wk-day, #wk-hour').forEach(sel => sel.onchange = async () => {
     const weeks = { ...w.weeks }; document.querySelectorAll('[data-wk-gid]').forEach(x => { weeks[x.dataset.wkGid] = Number(x.value); });
     const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
+    const controls = [...document.querySelectorAll('[data-wk-gid], #wk-day, #wk-hour')];
+    controls.forEach(control => { control.disabled = true; });
     try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
     catch (e) { toast(e.message); }
+    finally { controls.forEach(control => { control.disabled = false; }); }
   });
   $('wk-reload').onclick = () => { $('wk-digest').innerHTML = loading(); loadDigest(w); };
   $('wk-send').onclick = () => sendWeekly(w, digest);
@@ -2962,7 +2940,7 @@ function addDemoMeeting() {
 }
 
 /* ================= 發送到群組 ================= */
-/** 發送成功頁：從下方滑出，打勾＋接下來要做什麼（一般 App 分享成功後的做法） */
+/** 發送成功頁：從下方滑出，打勾＋接下來要做甚麼（一般 App 分享成功後的做法） */
 function sentSheet({ title = '已發送', sub = '', actions = [] }) {
   document.querySelectorAll('.sent-sheet').forEach(x => x.remove());
   const el = document.createElement('div');
