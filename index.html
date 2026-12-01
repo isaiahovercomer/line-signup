@@ -381,6 +381,17 @@
 
   code.uid { display: block; word-break: break-all; background: var(--sky); padding: 10px 12px; border-radius: 10px; font-size: 13px; margin: 12px 0; }
 
+  .sent-sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 24, 32, .45); animation: sentFade .2s ease-out; }
+  .sent-card { width: 100%; max-width: 520px; background: var(--paper); border-radius: 22px 22px 0 0; padding: 28px 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; animation: sentUp .28s cubic-bezier(.2,.8,.2,1); }
+  .sent-check { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; background: #2E8B57; color: #fff; font-size: 34px; line-height: 64px; font-weight: 700; animation: sentPop .35s .1s both cubic-bezier(.3,1.6,.5,1); }
+  .sent-card h2 { margin: 0 0 6px; font-size: 20px; }
+  .sent-card p { margin: 0 0 18px; color: var(--ink-2); font-size: 14px; word-break: break-word; }
+  .sent-actions { display: grid; gap: 10px; }
+  .sent-actions .btn { margin: 0; width: 100%; }
+  @keyframes sentFade { from { opacity: 0; } }
+  @keyframes sentUp { from { transform: translateY(40px); opacity: 0; } }
+  @keyframes sentPop { from { transform: scale(.4); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .sent-sheet, .sent-card, .sent-check { animation: none; } }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: var(--ink); color: var(--on-line); padding: 11px 18px; border-radius: 12px; font-size: 15px; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 10; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -526,8 +537,8 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.58.2';
-const APP_DATE = '2026/11/26';
+const APP_VERSION = '1.59.0';
+const APP_DATE = '2026/12/01';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -842,7 +853,7 @@ async function forwardFlow(id) {
     ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
     ${myDataLink()}
   </section>`);
-  $('go').onclick = async () => { if (await share(event) && liff.isInClient()) liff.closeWindow(); };
+  $('go').onclick = () => shareWithSheet(event, { member: true });
 }
 
 /* ================= 成員：一鍵登記 ================= */
@@ -970,7 +981,7 @@ function showResult(r, eventId) {
       ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
       ${myDataLink()}
     </section>`);
-    $('fwd').onclick = () => share(ev);
+    $('fwd').onclick = () => shareWithSheet(ev, { member: true });
   };
   const cap = ev.capacity ? `／${ev.capacity}` : '';
   switch (r.status) {
@@ -1601,10 +1612,16 @@ async function createAndSend() {
   try {
     const { event } = await api('createEvent', { event: toPayload(draft) });
     btn.textContent = '選擇群組';
-    await share(event);
+    const ok = await share(event);
     draft = blankDraft();
     await refreshEvents();
     TAB = 'sent'; go({ view: 'detail', id: event.id });
+    // 成功：跳出成功頁；取消：活動已建立，停在詳情頁，可以之後再發
+    if (ok) sentSheet({ title: '活動已建立並發送', sub: event.title, actions: [
+      { label: '查看活動' },
+      { label: '再發到其他群組', run: () => shareWithSheet(event) },
+      { label: '建立下一個活動', run: () => { TAB = 'new'; go({ view: 'tabs' }); } } ] });
+    else toast('活動已建立，還沒發送；可以在這裡按「發送到群組」');
   } catch (e) {
     toast(e.message); btn.disabled = false; btn.textContent = '發送到 LINE 群組';
   }
@@ -1763,7 +1780,7 @@ function drawDetail(d, keepScroll) {
 
   $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   $('edit').onclick = () => go({ view: 'edit', id: ev.id });
-  $('share').onclick = () => share(ev);
+  $('share').onclick = () => shareWithSheet(ev);
   if ($('remind-send')) $('remind-send').onclick = () => sendReminder(ev);
   document.querySelectorAll('[data-statcopy]').forEach(b => b.onclick = () => copyText(STAT_COPY[+b.dataset.statcopy], '已複製分組名單'));
   $('del').onclick = async () => {
@@ -1814,7 +1831,7 @@ function remindBoxHtml(ev) {
 async function sendReminder(ev) {
   const b = $('remind-send');
   b.disabled = true;
-  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); b.disabled = false; return; }
+  if (DEMO) { b.disabled = false; sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] }); return; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單'); b.disabled = false; return; }
   try {
@@ -1822,7 +1839,8 @@ async function sendReminder(ev) {
     if (!res) { toast('已取消發送'); b.disabled = false; return; }
     const offsets = dueReminders(ev);
     if (offsets.length) await api('markReminded', { eventId: ev.id, offsets });
-    toast('已把提醒發到群組');
+    b.disabled = false;
+    sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] });
     await refreshEvents();
     delete DETAIL_CACHE[ev.id]; renderDetail(ev.id);
   } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
@@ -2581,7 +2599,7 @@ function drawPlanPage(r) {
     ${myDataLink()}
   </section>`);
   $('pl-copy').onclick = () => copyText(planText(ev), '已複製流程與配搭');
-  $('fwd').onclick = () => share(ev);
+  $('fwd').onclick = () => shareWithSheet(ev, { member: true });
   document.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
     if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = `以「${me}」認領？再按一次`; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '我來補位'; } }, 4000); return; }
     b.disabled = true; b.textContent = '認領中';
@@ -2784,14 +2802,15 @@ async function loadDigest(w) {
 
 async function sendWeekly(w, digest) {
   const b = $('wk-send'); b.disabled = true;
-  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); b.disabled = false; return; }
+  const okSheet = () => sentSheet({ title: '聚會提醒已發送', sub: w.sheetName, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendWeekly(w, digest) }] });
+  if (DEMO) { b.disabled = false; okSheet(); return; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單'); b.disabled = false; return; }
   try {
     const res = await liff.shareTargetPicker([buildWeeklyFlex(digest)], { isMultiple: true });
     if (!res) { toast('已取消發送'); b.disabled = false; return; }
+    b.disabled = false; okSheet();
     WEEKLY_LIST = (await api('weeklySent', { id: w.id })).list;
-    toast('已發到群組');
     drawWeeklyOne(WEEKLY_LIST.find(x => x.id === w.id) || w, digest);
   } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
 }
@@ -2943,13 +2962,39 @@ function addDemoMeeting() {
 }
 
 /* ================= 發送到群組 ================= */
+/** 發送成功頁：從下方滑出，打勾＋接下來要做什麼（一般 App 分享成功後的做法） */
+function sentSheet({ title = '已發送', sub = '', actions = [] }) {
+  document.querySelectorAll('.sent-sheet').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'sent-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="sent-card"><div class="sent-check" aria-hidden="true">✓</div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}
+    <div class="sent-actions">${actions.map((a, i) => `<button class="btn ${i ? 'plain' : 'send'}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { el.remove(); const a = actions[b.dataset.i]; if (a.run) a.run(); });
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  const first = el.querySelector('[data-i="0"]'); if (first) first.focus({ preventScroll: true });
+}
+const inLineApp = () => !DEMO && liff.isInClient && liff.isInClient();
+/** 發送／轉傳後：成功就跳出成功頁；member＝成員轉傳（在 LINE 裡優先「回到聊天室」） */
+async function shareWithSheet(ev, { done, member } = {}) {
+  const ok = await share(ev);
+  if (ok) sentSheet({
+    title: member ? '已轉傳' : '已發送到群組', sub: ev.title,
+    actions: [
+      member && inLineApp() ? { label: '回到聊天室', run: () => liff.closeWindow() } : { label: '完成', run: done },
+      { label: member ? '再轉傳給別人' : '再發到其他群組', run: () => shareWithSheet(ev, { done, member }) },
+    ],
+  });
+  return ok;
+}
+
 async function share(ev) {
-  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return false; }
+  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return true; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
     const res = await liff.shareTargetPicker([ev.plan ? buildMeetingFlex(ev) : buildFlex(ev)], { isMultiple: true });
-    toast(res ? '已發送到群組' : '已取消發送');
+    if (!res) toast('已取消發送');
     return !!res;
   } catch (e) {
     toast('發送失敗：' + e.message); return false;
