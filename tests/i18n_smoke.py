@@ -15,10 +15,28 @@ with sync_playwright() as p:
   print('CJK visible:', visible_cjk)
   assert not visible_cjk, 'English form heading still contains Chinese text'
   # These are interface regions, excluding event and member data.
-  for selector in ('.tone-head', '.kind-pick', '#r-help', '.page-foot'):
+  for selector in ('.tone-head', '.kind-pick', '#r-help', '.page-foot', '.pv-label', '.tones', '.remind-pick', '.templates h2', '.desc-help', '#map-help', '#q-chips'):
    text = page.locator(selector).first.inner_text()
    assert not re.search('[\u4e00-\u9fff]', text), f'{selector} contains untranslated interface text: {text}'
-  page.locator('#language-switch').click();page.reload(wait_until='domcontentloaded');page.wait_for_timeout(1000)
+  assert not page.evaluate('document.documentElement.scrollWidth > innerWidth'), 'Horizontal overflow'
+  assert not errors, f'Page errors: {errors}'
+  assert not re.search('[\u4e00-\u9fff]', page.locator('#pv .fake-btn').inner_text()), 'Default preview button is untranslated'
+  assert not re.search('[\u4e00-\u9fff]', page.locator('#app-ver').inner_text()), 'Application version footer is untranslated'
+  page.locator('[data-tab=sent]').click()
+  cleanup = page.locator('.cleanup').first.locator('b, button').all_inner_texts()
+  cleanup = ' '.join(cleanup)
+  assert not re.search('[\u4e00-\u9fff]', cleanup), f'Published notices contain untranslated interface text: {cleanup}'
+  sent_controls = page.locator('.list-head').inner_text()
+  assert not re.search('[\u4e00-\u9fff]', sent_controls), f'Published controls contain untranslated interface text: {sent_controls}'
+  page.locator('[data-tab=members]').click()
+  page.locator('#add').wait_for()
+  member_form = page.locator('#add').inner_text()
+  assert not re.search('[\u4e00-\u9fff]', member_form), f'Member form contains untranslated interface text: {member_form}'
+  page.locator('[data-tab=new]').click()
+  page.locator('#language-switch').click()
+  assert page.locator('#r-help').inner_text() == '先填開始時間，才能設定提醒。', 'Reminder did not update after switching'
+  assert '新增問題' in page.locator('#q-chips').inner_text(), 'Questions did not update after switching'
+  page.reload(wait_until='domcontentloaded');page.wait_for_timeout(1000)
   print('persisted:',page.locator('html').get_attribute('lang'))
   page.close()
  b.close()

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="活動登記">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>LINE簡易活動登記建立平台</title>
+<title data-i18n="appTitle">LINE簡易活動登記建立平台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
@@ -579,7 +579,8 @@ const PARAMS = new URLSearchParams(location.search);
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
 
 const $app = document.getElementById('app');
-document.getElementById('app-ver').textContent = `LINE簡易活動登記建立平台 v${APP_VERSION}（${APP_DATE}）`;
+document.getElementById('app-ver').innerHTML = `<span data-i18n="appTitle"></span> v${APP_VERSION} (${APP_DATE})`;
+applyI18n(document.getElementById('app-ver'));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 /* ---------- 網址變成可以點的連結 ---------- */
@@ -865,7 +866,7 @@ function ticket(ev, stubHtml, extra = '') {
     ${extra}
     ${/^(https:|data:image\/)/.test(ev.image || '') ? `<img class="hero" src="${esc(ev.image)}" alt="" onerror="this.remove()">` : ''}
     <div class="main">
-      <h2 class="title ${ev.title ? '' : 'empty'}">${esc(ev.title || '活動名稱')}</h2>
+      <h2 class="title ${ev.title ? '' : 'empty'}">${esc(ev.title || t('cardName'))}</h2>
       ${meta.length ? `<dl>${meta.join('')}</dl>` : ''}
       ${ev.desc ? `<p class="desc">${linkify(ev.desc)}</p>` : ''}
       ${ev.desc && ev.desc.endsWith('…') && String(ev.desc).length > DESC_CARD * 0.6 ? '<p class="desc more">看完整說明 ›</p>' : ''}
@@ -952,7 +953,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 /* ================= 我的個人資料：查看與刪除 ================= */
-const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">我的個人資料</a>`;
+const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;" data-i18n="myData">我的個人資料</a>`;
 const maskPhone = p => { const d = String(p || ''); return d.length >= 7 ? d.slice(0, 4) + '***' + d.slice(-3) : d; };
 
 async function myDataFlow() {
@@ -1293,7 +1294,7 @@ function render() {
       ${ME.isAdmin ? `<button role="tab" aria-selected="${TAB === 'members'}" data-tab="members"><span data-i18n="members">成員</span>${MEMBERS ? `<span class="n">${MEMBERS.length}</span>` : ''}</button>` : ''}
     </nav>
     <div id="panel"></div>
-    <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link">安裝到手機桌面</a>'}${myDataLink()}</footer>
+    <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link" data-i18n="install">安裝到手機桌面</a>'}${myDataLink()}</footer>
     ${dock}`);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { TAB = b.dataset.tab; SELECTING = false; SELECTED.clear(); render(); });
   $('help').onclick = () => startTour(TOUR_STEPS);
@@ -1321,13 +1322,13 @@ const MAX_QUESTIONS = 10;
 function eventForm(d) {
   const f = (k, key, attrs = '', help = '') => `<label class="field"><span data-i18n="${key}">${t(key)}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
   return `
-    <section class="pv-panel" aria-label="圖卡預覽">
-      <div class="pv-label"><span class="tag">圖卡預覽</span><small>群組裡的人會看到這張圖卡</small></div>
+    <section class="pv-panel" aria-label="圖卡預覽" data-i18n-aria-label="previewLabel">
+      <div class="pv-label"><span class="tag" data-i18n="previewLabel">圖卡預覽</span><small data-i18n="previewHelp">群組裡的人會看到這張圖卡</small></div>
       <div id="pv"></div>
       <div class="tone-pick">
-        <div class="tone-head"><h3>圖卡色調</h3><button type="button" class="btn plain small" id="tone-random">隨機換一個</button></div>
-        <div class="tones" role="radiogroup" aria-label="圖卡色調">
-          ${Object.entries(THEMES).map(([id, t]) => `<button type="button" role="radio" aria-checked="${d.theme === id}" data-tone="${id}" style="--sw:${t.btn};--sw2:${t.notch}"><i aria-hidden="true"></i><span>${t.name}</span></button>`).join('')}
+        <div class="tone-head"><h3 data-i18n="tone">圖卡色調</h3><button type="button" class="btn plain small" id="tone-random" data-i18n="randomTone">隨機換一個</button></div>
+        <div class="tones" role="radiogroup" aria-label="圖卡色調" data-i18n-aria-label="tone">
+          ${Object.entries(THEMES).map(([id, t]) => `<button type="button" role="radio" aria-checked="${d.theme === id}" data-tone="${id}" style="--sw:${t.btn};--sw2:${t.notch}"><i aria-hidden="true"></i><span data-i18n="theme${id[0].toUpperCase() + id.slice(1)}">${t.name}</span></button>`).join('')}
         </div>
       </div>
     </section>
@@ -1339,11 +1340,11 @@ function eventForm(d) {
         ${f('start', 'start', 'type="datetime-local"')}
         ${f('end', 'end', 'type="datetime-local"', t('optional'))}
       </div>
-      <label class="field"><span data-i18n="location">地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂"></label>
+      <label class="field"><span data-i18n="location">地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂" data-i18n-placeholder="locationPlaceholder"></label>
       <div class="field map-pick"><span><span data-i18n="mapLocation">地圖位置</span> <small data-i18n="optional">選填</small></span>
         <div class="map-row">
-          <input id="place-url" type="url" inputmode="url" value="${esc((String(d.place || '').match(URL_RE) || [''])[0])}" placeholder="貼上 Google 地圖的分享連結">
-          <button type="button" class="btn plain small" id="map-open">到 Google 地圖找</button>
+          <input id="place-url" type="url" inputmode="url" value="${esc((String(d.place || '').match(URL_RE) || [''])[0])}" placeholder="貼上 Google 地圖的分享連結" data-i18n-placeholder="mapPlaceholder">
+          <button type="button" class="btn plain small" id="map-open" data-i18n="mapOpen">到 Google 地圖找</button>
         </div>
         <div class="help" id="map-help"></div>
       </div>
@@ -1351,36 +1352,36 @@ function eventForm(d) {
     <div id="plan-box" hidden></div>
     <div class="group signup-only"><h2 data-i18n="capacitySection">名額與截止</h2>
       <div class="row2">
-        ${f('capacity', 'capacity', 'type="number" inputmode="numeric" min="0" placeholder="不限"')}
+        ${f('capacity', 'capacity', 'type="number" inputmode="numeric" min="0" placeholder="不限" data-i18n-placeholder="unlimited"')}
         ${f('deadline', 'deadline', 'type="datetime-local"')}
       </div>
-      <div class="help">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
+      <div class="help" data-i18n="capacityHelp">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
     </div>
     <div class="group remind-pick"><h2 data-i18n="reminders">活動前提醒</h2>
-      <div class="r-opts" role="group" aria-label="提醒時段">
-        ${REMIND_OPTS.map(([h, label]) => `<button type="button" data-rh="${h}" aria-pressed="${(d.remind || []).includes(h)}">${label}</button>`).join('')}
+      <div class="r-opts" role="group" aria-label="提醒時段" data-i18n-aria-label="reminderTimes">
+        ${REMIND_OPTS.map(([h, label]) => `<button type="button" data-rh="${h}" aria-pressed="${(d.remind || []).includes(h)}" data-i18n="${h === 168 ? 'sevenDays' : h === 24 ? 'twentyFourHours' : 'oneHour'}">${label}</button>`).join('')}
       </div>
       <div class="help" id="r-help"></div>
       <div id="r-mail"></div>
     </div>
     <div class="group"><h2 data-i18n="content">內容</h2>
-      <label class="field"><span data-i18n="description">說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
+      <label class="field"><span data-i18n="description">說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰" data-i18n-placeholder="descPlaceholder">${esc(d.desc)}</textarea><div class="help desc-help"><span data-i18n="descriptionHelp">${t('descriptionHelp')}</span><b id="desc-count"></b></div></label>
       <div class="field"><span data-i18n="image">圖片</span>
         <div class="img-pick">
           <label class="btn plain small"><span data-i18n="upload">上傳圖片</span><input type="file" accept="image/*" id="img-file" hidden></label>
           <button type="button" class="btn plain small" id="img-clear" ${d.image ? '' : 'hidden'} data-i18n="removeImage">移除圖片</button>
           <span class="help" id="img-status"></span>
         </div>
-        <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://">
+        <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://" data-i18n-placeholder="imagePlaceholder">
       </div>
       <div class="signup-only">${f('button', 'buttonText', 'maxlength="20"')}</div>
     </div>
     <div class="group signup-only"><h2 data-i18n="questions">登記時要問的問題</h2>
-      <div class="help" style="margin:-4px 0 10px">選填。回答會跟名字一起顯示在接龍名單，例如「林剛強，10大區」。最多 ${MAX_QUESTIONS} 題。</div>
+      <div class="help" style="margin:-4px 0 10px" data-i18n="questionHelp">${t('questionHelp')}</div>
       <div id="q-list"></div>
       <div class="chips" id="q-chips"></div>
-      <label class="pl-switch" id="claim-list-row"><input type="checkbox" id="claim-list" ${d.claimList ? 'checked' : ''}><i></i>認領表模式（公開各題已填的名字）</label>
-      <div class="help">打開後，填寫頁會在每個自由填寫題下面列出大家填的名字（不會顯示電話）。適合時段認領。</div>
+      <label class="pl-switch" id="claim-list-row"><input type="checkbox" id="claim-list" ${d.claimList ? 'checked' : ''}><i></i><span data-i18n="claimMode">認領表模式（公開各題已填的名字）</span></label>
+      <div class="help" data-i18n="claimHelp">打開後，填寫頁會在每個自由填寫題下面列出大家填的名字（不會顯示電話）。適合時段認領。</div>
     </div>`;
 }
 
@@ -1422,9 +1423,9 @@ let editingMail = false;
 function drawRemind(d) {
   const has = !!d.start, on = has && (d.remind || []).length;
   document.querySelectorAll('[data-rh]').forEach(b => { b.disabled = !has; b.setAttribute('aria-pressed', String(has && d.remind.includes(+b.dataset.rh))); });
-  $('r-help').textContent = !has ? '先填開始時間，才能設定提醒。'
-    : on ? '到了時間會通知你，按一下就能把提醒卡發到群組。不用開著平台，通知會寄到你的 Email。'
-    : '不提醒。';
+  const reminderKey = !has ? 'remindStart' : on ? 'remindOn' : 'remindOff';
+  $('r-help').dataset.i18n = reminderKey;
+  $('r-help').textContent = t(reminderKey);
   const box = $('r-mail');
   if (!on) { box.innerHTML = ''; return; }
   if (NOTIFY_EMAIL && !editingMail) {
@@ -1474,8 +1475,10 @@ function bindPlace(d) {
     }
     d.place = [nameEl.value.trim(), m ? url : ''].filter(Boolean).join(' ');
     const p = placeInfo(d.place);
+    if (!urlEl.value.trim()) $('map-help').dataset.i18n = 'mapDefaultHelp';
+    else delete $('map-help').dataset.i18n;
     $('map-help').innerHTML = !urlEl.value.trim()
-      ? '沒貼的話，圖卡上點地點會用地名在 Google 地圖搜尋。要更準確：按「到 Google 地圖找」→ 選好地標 →「分享」→「複製連結」→ 貼回這裡。'
+      ? t('mapDefaultHelp')
       : m ? `✓ 圖卡上點地點會開這個位置　<a href="${esc(p.url)}" target="_blank" rel="noopener">先看看</a>`
       : '<span style="color:var(--stamp)">這不是網址，請貼上 Google 地圖「分享」裡的連結</span>';
     preview(d);
@@ -1536,8 +1539,8 @@ function drawQuestions(d) {
     </div>`).join('');
   const room = d.questions.length < MAX_QUESTIONS;
   const unused = PRESET_QUESTIONS.filter(p => !d.questions.some(x => x.q === p.q));
-  chips.innerHTML = room ? unused.map((p, n) => `<button type="button" class="chip" data-qpreset="${PRESET_QUESTIONS.indexOf(p)}">＋ ${esc(p.q)}${p.type === 'select' ? '（下拉）' : ''}</button>`).join('')
-    + `<button type="button" class="chip new" data-qnew>＋ 新增問題</button>` : `<span class="help">最多 ${MAX_QUESTIONS} 個問題</span>`;
+  chips.innerHTML = room ? unused.map((p, n) => `<button type="button" class="chip" data-qpreset="${PRESET_QUESTIONS.indexOf(p)}">＋ <span data-i18n="${['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]}">${esc(t(['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]))}</span>${p.type === 'select' ? `<span data-i18n="questionSelect">${t('questionSelect')}</span>` : ''}</button>`).join('')
+    + `<button type="button" class="chip new" data-qnew data-i18n="newQuestion">${t('newQuestion')}</button>` : `<span class="help">最多 ${MAX_QUESTIONS} 個問題</span>`;
   list.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { d.questions[+el.dataset.q].q = el.value; });
   list.querySelectorAll('[data-qopts]').forEach(el => el.oninput = () => {
     d.questions[+el.dataset.qopts].optionsText = el.value;
@@ -1639,15 +1642,15 @@ function templatesHtml() {
   const list = templateList();
   if (!list.length) return '';
   return `<section class="templates" aria-label="從過去的活動套用">
-    <h2>從過去的活動套用</h2>
+    <h2 data-i18n="templateHeading">從過去的活動套用</h2>
     <div class="tpl-row">${list.map((e, i) => `
       <div class="tpl-wrap">
         <button type="button" class="tpl" data-tpl="${i}" style="--tc:${themeOf(e).btn}">
-          <b>${esc(e.title)}</b><small>${esc(e.place ? placeInfo(e.place).name : '未填地點')}</small>${e.saved ? '<small class="saved">已刪除的活動</small>' : ''}
+          <b>${esc(e.title)}</b><small>${esc(e.place ? placeInfo(e.place).name : t('noLocation'))}</small>${e.saved ? `<small class="saved" data-i18n="deletedEvent">${t('deletedEvent')}</small>` : ''}
         </button>
         ${e.saved ? `<button type="button" class="tpl-x" data-tpldel="${i}" aria-label="移除「${esc(e.title)}」這個範本">×</button>` : ''}
       </div>`).join('')}</div>
-    <p class="help">套用後可以再修改；時間不會帶入，請填新的時間。</p>
+    <p class="help" data-i18n="templateHelp">套用後可以再修改；時間不會帶入，請填新的時間。</p>
   </section>`;
 }
 
@@ -1744,18 +1747,18 @@ function renderSentList() {
   const due = EVENTS.filter(e => dueReminders(e).length);
   panel.innerHTML = `
     ${!SELECTING && due.length ? `<div class="cleanup due">
-      <p><b>⏰ ${due.length} 個活動該發提醒了</b><br><span>${due.map(e => esc(e.title)).join('、')}</span></p>
-      <button class="btn plain small" id="go-due">去發提醒</button>
+      <p><b>${t('dueCount').replace('{n}', due.length)}</b><br><span>${due.map(e => esc(e.title)).join('、')}</span></p>
+      <button class="btn plain small" id="go-due">${t('sendReminder')}</button>
     </div>` : ''}
     ${!SELECTING && past.length ? `<div class="cleanup">
-      <p><b>有 ${past.length} 個活動已經結束</b><br><span>可以刪除清理。刪除後內容會保留成範本，之後還能一鍵套用。</span></p>
-      <button class="btn plain small" id="sel-past">選取已結束的活動</button>
+      <p><b>${t('pastCount').replace('{n}', past.length)}</b><br><span>${t('pastHelp')}</span></p>
+      <button class="btn plain small" id="sel-past">${t('selectPast')}</button>
     </div>` : ''}
     <div class="list-head">
-      <span>${SELECTING ? `已選 ${SELECTED.size} 個` : `${EVENTS.length} 個活動`}</span>
+      <span>${SELECTING ? t('selectedCount').replace('{n}', SELECTED.size) : t('eventCount').replace('{n}', EVENTS.length)}</span>
       <span class="list-acts">
-        ${SELECTING ? `<button class="btn plain small" id="sel-all">${allOn ? '全部取消' : '全選'}</button>` : ''}
-        <button class="btn plain small" id="sel-toggle">${SELECTING ? '完成' : '選取'}</button>
+        ${SELECTING ? `<button class="btn plain small" id="sel-all">${allOn ? t('deselectAll') : t('selectAll')}</button>` : ''}
+        <button class="btn plain small" id="sel-toggle">${SELECTING ? t('done') : t('select')}</button>
       </span>
     </div>
     <div class="stubs ${SELECTING ? 'selecting' : ''}">${EVENTS.map(e => `
@@ -2061,15 +2064,15 @@ async function renderMembers() {
   const boundN = MEMBERS.filter(m => m.bound).length;
   panel.innerHTML = `
     <form class="add-member" id="add">
-      <h2>新增成員</h2>
+      <h2 data-i18n="addMember">${t('addMember')}</h2>
       <div class="row2">
-        <label class="field"><span>姓名</span><input id="m-name" autocomplete="off"></label>
-        <label class="field"><span>手機</span><input id="m-phone" type="tel" inputmode="numeric" placeholder="0912345678"></label>
+        <label class="field"><span data-i18n="name">${t('name')}</span><input id="m-name" autocomplete="off"></label>
+        <label class="field"><span data-i18n="phone">${t('phone')}</span><input id="m-phone" type="tel" inputmode="numeric" placeholder="0912345678"></label>
       </div>
-      <button class="btn ink" type="submit">加入名單</button>
+      <button class="btn ink" type="submit" data-i18n="addToList">${t('addToList')}</button>
     </form>
-    <p class="summary">共 ${MEMBERS.length} 人，${boundN} 人已綁定 LINE。第一次登記的人會自動加入名單。</p>
-    <input class="search" id="q" type="search" placeholder="搜尋姓名或手機" value="${esc(memberQuery)}">
+    <p class="summary">${t('memberSummary').replace('{total}', MEMBERS.length).replace('{bound}', boundN)}</p>
+    <input class="search" id="q" type="search" placeholder="${t('searchMembers')}" data-i18n-placeholder="searchMembers" value="${esc(memberQuery)}">
     <ul class="members" id="mlist"></ul>`;
 
   $('add').onsubmit = async e => {
@@ -2088,15 +2091,15 @@ function drawMembers() {
   const q = memberQuery.trim();
   const list = MEMBERS.filter(m => !q || m.name.includes(q) || m.phone.includes(q));
   const ul = $('mlist');
-  if (!list.length) { ul.innerHTML = `<li class="empty">${q ? '找不到符合的成員。' : '名單還是空的，先在上面加入成員。'}</li>`; return; }
+  if (!list.length) { ul.innerHTML = `<li class="empty">${q ? t('noMemberFound') : t('memberEmpty')}</li>`; return; }
   ul.innerHTML = list.map(m => `
     <li>
       <div class="line1"><span class="nm">${esc(m.name)}</span><span class="ph">${esc(m.phone)}</span></div>
       <div class="line2">
-        <span>${m.bound ? `<span class="bound">已綁定</span>${m.lineName ? `　LINE：${esc(m.lineName)}` : ''}` : '尚未綁定 LINE'}</span>
+        <span>${m.bound ? `<span class="bound">${t('bound')}</span>${m.lineName ? `　LINE：${esc(m.lineName)}` : ''}` : t('notBound')}</span>
         <span class="acts">
-          ${m.bound ? `<button data-unbind="${m.row}">解除綁定</button>` : ''}
-          <button class="danger" data-remove="${m.row}">移除</button>
+          ${m.bound ? `<button data-unbind="${m.row}">${t('unbind')}</button>` : ''}
+          <button class="danger" data-remove="${m.row}">${t('remove')}</button>
         </span>
       </div>
     </li>`).join('');
@@ -2462,10 +2465,10 @@ function planText(ev) {
 let PLAN_CHAIN = true;
 const PLAN_OPEN = { flow: null, role: null };
 function kindPickHtml(d) {
-  return `<div class="group kind-pick"><h2>活動類型</h2>
-    <div class="seg" role="radiogroup" aria-label="活動類型">
-      <button type="button" role="radio" data-kind="simple" aria-checked="${d.kind !== 'meeting'}"><b>簡易登記</b><small>一張圖卡，大家按一下登記</small></button>
-      <button type="button" role="radio" data-kind="meeting" aria-checked="${d.kind === 'meeting'}"><b>聚會（流程＋配搭）</b><small>時間細流、地點、服事配搭</small></button>
+  return `<div class="group kind-pick"><h2 data-i18n="kind">活動類型</h2>
+    <div class="seg" role="radiogroup" aria-label="活動類型" data-i18n-aria-label="kind">
+      <button type="button" role="radio" data-kind="simple" aria-checked="${d.kind !== 'meeting'}"><b data-i18n="simple">簡易登記</b><small data-i18n="simpleHelp">一張圖卡，大家按一下登記</small></button>
+      <button type="button" role="radio" data-kind="meeting" aria-checked="${d.kind === 'meeting'}"><b data-i18n="meeting">聚會（流程＋配搭）</b><small data-i18n="meetingHelp">時間細流、地點、服事配搭</small></button>
     </div></div>`;
 }
 function syncKind(d) {
