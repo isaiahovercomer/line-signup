@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="活動登記">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>LINE簡易活動登記建立平台</title>
+<title data-i18n="appTitle">LINE簡易活動登記建立平台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
@@ -41,6 +41,20 @@
     --chrome-muted: #3A6848;
     --stamp: #B03A2E;      /* 印章、刪除（磚紅） */
     --shadow: 0 1px 2px rgba(40, 60, 45, .05), 0 8px 24px rgba(40, 60, 45, .08);
+    --color-primary: var(--line);
+    --color-secondary: var(--sky-2);
+    --color-danger: var(--stamp);
+    --color-neutral: var(--ink-2);
+    --radius-control: 12px;
+    --radius-card: 18px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --text-small: 14px;
+    --text-base: 16px;
+    --text-heading: 24px;
     --serif: "Noto Serif TC", "Songti TC", serif;
     --sans: "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
@@ -109,7 +123,8 @@
   .field > span { display: block; font-size: 14px; color: var(--ink-2); margin-bottom: 4px; }
   .field input, .field textarea { width: 100%; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px 14px; font-size: 16px; min-height: 50px; }
   .field textarea { min-height: 96px; resize: vertical; }
-  .field input:focus, .field textarea:focus { outline: none; border-color: var(--ink); }
+  .field input:focus, .field textarea:focus { border-color: var(--ink); }
+  .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
   .weekly-entry { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; font: inherit; }
   .weekly-entry .ico { font-size: 22px; }
   .weekly-entry b { display: block; font-size: 15px; }
@@ -175,6 +190,16 @@
   .q-type button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 700; }
   .q-opts { width: 100%; margin-top: 8px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 11px 14px; font-size: 16px; }
   .q-opts:focus { outline: none; border-color: var(--ink); }
+  .claim-names { margin-top: 8px; }
+  .claim-names .lab, .claim-block .lab { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+  .claim-list { margin: 0; padding-left: 1.25em; font-size: 14px; }
+  .claim-list li { margin: 2px 0; }
+  .claim-empty { font-size: 13px; color: var(--ink-2); }
+  .claim-board { margin: 16px 0 8px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 16px; padding: 14px 16px; }
+  .claim-board h2 { margin: 0 0 10px; font-size: 16px; }
+  .claim-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .claim-block:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+  .claim-block h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
   .field select { width: 100%; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px 14px; font-size: 16px; min-height: 50px; color: var(--ink); appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
     background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
@@ -197,7 +222,7 @@
   /* ---------- 底部固定按鈕 ---------- */
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--sky) 70%, transparent); z-index: 5; }
   .dock .inner { max-width: 480px; margin: 0 auto; }
-  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .btn { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
   .btn.send { background: var(--line); color: var(--on-line); box-shadow: 0 6px 16px -8px var(--line-dark); }
   .btn.send:active { background: var(--line-dark); }
   .btn.ink { background: var(--ink); color: var(--on-line); }
@@ -525,20 +550,36 @@
   .pl-vgroup small { color: var(--ink-2); }
   .pl-claim { margin-top: 4px; }
   .pl-claim.armed { background: var(--stamp); }
+  .language-switch { position: fixed; right: 12px; top: 8px; z-index: 100; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+  .top { padding-right: 100px; }
+  .top .help { margin-right: 52px; }
 </style>
 </head>
 <body>
+<button class="language-switch" id="language-switch" type="button" data-i18n-aria-label="language">中 / EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
 <p class="app-ver" id="app-ver"></p>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
+<div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉" data-i18n-aria-label="close">×</button></div>
 
+<script src="i18n.js"></script>
 <script>
+let languageRedraw = null;
+document.getElementById("language-switch").onclick = () => { lang = lang === "zh" ? "en" : "zh"; try { localStorage.setItem("lang", lang); } catch (_) {} applyI18n();
+  if (languageRedraw) {
+    const fields = Array.from($app.querySelectorAll("input, textarea, select"), el => ({ value: el.value, checked: el.checked }));
+    languageRedraw();
+    $app.querySelectorAll("input, textarea, select").forEach((el, i) => { if (fields[i]) { el.value = fields[i].value; el.checked = fields[i].checked; } });
+  } else if (typeof ROUTE !== "undefined" && ROUTE.view === "tabs") {
+    if (TAB === "new" && $("pv")) { preview(draft); drawQuestions(draft); }
+    else if (TAB === "sent" && $("panel")) renderSent();
+  } };
+applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.60.2';
-const APP_DATE = '2026/12/01';
+const APP_VERSION = '1.63.4';
+const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -547,7 +588,8 @@ const PARAMS = new URLSearchParams(location.search);
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
 
 const $app = document.getElementById('app');
-document.getElementById('app-ver').textContent = `LINE簡易活動登記建立平台 v${APP_VERSION}（${APP_DATE}）`;
+document.getElementById('app-ver').innerHTML = `<span data-i18n="appTitle"></span> v${APP_VERSION} (${APP_DATE})`;
+applyI18n(document.getElementById('app-ver'));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 /* ---------- 網址變成可以點的連結 ---------- */
@@ -558,7 +600,7 @@ function placeInfo(place) {
   const m = s.match(URL_RE);
   const name = (m ? s.replace(m[0], '') : s).replace(/\s+/g, ' ').trim();
   const url = m ? m[0] : name ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name) : '';
-  return { name: name || '查看地圖', url: url.length <= 1000 ? url : '' };
+  return { name: name || t('polish37'), url: url.length <= 1000 ? url : '' };
 }
 /** 把文字切成「一般文字」與「網址」片段 */
 function splitLinks(text) {
@@ -575,7 +617,7 @@ const linkify = text => splitLinks(text).map(p => p.url ? `<a href="${esc(p.url)
 const placeHtml = place => { const p = placeInfo(place); return p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="map-link">${esc(p.name)}<span aria-hidden="true"> ↗</span></a>` : esc(p.name); };
 /** 網址太長時，顯示成「網域/路徑…」 */
 const shortUrl = u => { const v = u.replace(/^https?:\/\/(www\.)?/, ''); return v.length > 36 ? v.slice(0, 34) + '…' : v; };
-const view = html => { $app.innerHTML = html; window.scrollTo(0, 0); };
+const view = html => { $app.innerHTML = html; applyI18n($app); window.scrollTo(0, 0); };
 const $ = id => document.getElementById(id);
 const loading = () => `<div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
 const isHttps = u => /^https:\/\//.test(u || '');
@@ -583,7 +625,7 @@ const liffUrl = id => `https://liff.line.me/${LIFF_ID}?event=${encodeURIComponen
 const shareUrl = id => `https://liff.line.me/${LIFF_ID}?share=${encodeURIComponent(id)}`;
 
 const STATE_TEXT = { open: '登記中', full: '已額滿', ended: '已截止', closed: '已停止' };
-const stateTag = s => `<span class="state ${s || 'open'}">${STATE_TEXT[s] || STATE_TEXT.open}</span>`;
+const stateTag = s => `<span class="state ${s || 'open'}">${t(({open:'stateOpen',full:'stateFull',ended:'stateEnded',closed:'stateClosed'})[s] || 'stateOpen')}</span>`;
 
 /** 「2026-11-07 23:59」→「11/7 23:59」 */
 function shortTime(s) {
@@ -594,7 +636,7 @@ function shortTime(s) {
 let toastTimer;
 function toast(msg) {
   const t = $('toast');
-  t.textContent = msg; t.classList.add('show');
+  t.textContent = translateMessage(msg); t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
 }
 
@@ -656,7 +698,9 @@ function demoEvent(e) {
   else if (e.deadline && new Date(e.deadline.replace(' ', 'T')) < new Date('2026-11-06T08:00')) state = 'ended';
   else if (e.capacity && count >= e.capacity) state = 'full';
   const guests = guestsFrom(e.questions, (demo.log[e.id] || []).map(r => r[3]));
-  return { mine: true, ...e, count, guests, state };
+  const out = { mine: true, ...e, count, guests, state };
+  if (e.claimList) out.claims = (e.questions || []).map((_, i) => (demo.log[e.id] || []).map(r => String((r[3] || [])[i] || '').trim()).filter(Boolean));
+  return out;
 }
 const demoMembers = () => demo.members.map((m, i) => ({ ...m, row: i + 2 }));
 if (DEMO) window.liff = { isInClient: () => false, closeWindow() {}, isApiAvailable: () => false, getContext: () => null };
@@ -801,7 +845,7 @@ async function main() {
     else if (eventId || demoMember) await memberFlow(eventId || 'E1');
     else await publisherFlow();
   } catch (e) {
-    view(`<section class="solo">${ticket({ title: '無法開啟' }, `<div class="result-msg"><p>${esc(e.message)}</p><p class="muted">請關閉後從 LINE 重新開啟一次。</p></div>`)}</section>`);
+    view(`<section class="solo">${ticket({ title: t('polish0') }, `<div class="result-msg"><p>${esc(translateMessage(e.message))}</p><p class="muted">${t('polish1')}</p></div>`)}</section>`);
   }
 }
 
@@ -823,18 +867,18 @@ const themeVars = t => `--paper:${t.paper};--line:${t.btn};--marigold:${t.notch}
 
 function ticket(ev, stubHtml, extra = '') {
   const meta = [];
-  if (ev.date) meta.push(`<dt>時間</dt><dd>${esc(ev.date)}</dd>`);
-  if (ev.place) meta.push(`<dt>地點</dt><dd>${placeHtml(ev.place)}</dd>`);
-  if (+ev.capacity) meta.push(`<dt>名額</dt><dd>${+ev.capacity} 人</dd>`);
-  if (shortTime(ev.deadline)) meta.push(`<dt>截止</dt><dd>${shortTime(ev.deadline)}</dd>`);
+  if (ev.date) meta.push(`<dt>${t('time')}</dt><dd>${esc(ev.date)}</dd>`);
+  if (ev.place) meta.push(`<dt>${t('place')}</dt><dd>${placeHtml(ev.place)}</dd>`);
+  if (+ev.capacity) meta.push(`<dt>${t('slots')}</dt><dd>${+ev.capacity} ${t('people')}</dd>`);
+  if (shortTime(ev.deadline)) meta.push(`<dt>${t('deadlineShort')}</dt><dd>${shortTime(ev.deadline)}</dd>`);
   return `<article class="ticket" style="${themeVars(themeOf(ev))}">
     ${extra}
     ${/^(https:|data:image\/)/.test(ev.image || '') ? `<img class="hero" src="${esc(ev.image)}" alt="" onerror="this.remove()">` : ''}
     <div class="main">
-      <h2 class="title ${ev.title ? '' : 'empty'}">${esc(ev.title || '活動名稱')}</h2>
+      <h2 class="title ${ev.title ? '' : 'empty'}">${esc(ev.title || t('cardName'))}</h2>
       ${meta.length ? `<dl>${meta.join('')}</dl>` : ''}
       ${ev.desc ? `<p class="desc">${linkify(ev.desc)}</p>` : ''}
-      ${ev.desc && ev.desc.endsWith('…') && String(ev.desc).length > DESC_CARD * 0.6 ? '<p class="desc more">看完整說明 ›</p>' : ''}
+      ${ev.desc && ev.desc.endsWith('…') && String(ev.desc).length > DESC_CARD * 0.6 ? `<p class="desc more">${t('fullDescription')}</p>` : ''}
     </div>
     <div class="perf" aria-hidden="true"></div>
     ${stubHtml}
@@ -847,10 +891,11 @@ async function forwardFlow(id) {
   const { event } = await api('event', { eventId: id });
   if (!event) throw new Error('找不到這個活動，可能已經被刪除');
   document.title = event.title;
+  const asRoll = PARAMS.has('roll') || isClaimListEvent(event);
   view(`<section class="solo">
-    ${ticket(event, `<div class="result-msg"><p>把這個活動轉傳給其他群組或朋友。</p><p class="muted">可以一次勾選好幾個。</p></div>`)}
-    <button class="btn send" style="margin-top:18px" id="go">選擇群組或朋友</button>
-    ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
+    ${ticket(event, `<div class="result-msg"><p>${t(asRoll ? 'shareClaimsHelp' : 'shareEventHelp')}</p><p class="muted">${t('selectMany')}</p></div>`)}
+    <button class="btn send" style="margin-top:18px" id="go">${t('selectRecipients')}</button>
+    ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
     ${myDataLink()}
   </section>`);
   $('go').onclick = () => shareWithSheet(event, { member: true });
@@ -871,19 +916,20 @@ function startInstall() {
 }
 
 function installFlow() {
-  document.title = '安裝「活動登記」';
+  languageRedraw = installFlow;
+  document.title = t('install');
   const steps = isIOS()
-    ? `<ol class="install-steps"><li>用 <b>Safari</b> 開啟這個頁面</li><li>點下方的「分享」按鈕 <span aria-hidden="true">⬆︎</span></li><li>往下滑，點「<b>加入主畫面</b>」</li><li>按右上角「新增」</li></ol>`
-    : `<ol class="install-steps"><li>點上面的「安裝到手機桌面」</li><li>如果沒有反應：點瀏覽器右上角「⋮」選單</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li></ol>`;
+    ? (lang === 'en' ? `<ol class="install-steps"><li>Open this page in <b>Safari</b></li><li>Tap the Share button</li><li>Select <b>Add to Home Screen</b></li><li>Tap Add</li></ol>` : `<ol class="install-steps"><li>用 <b>Safari</b> 開啟這個頁面</li><li>點下方的「分享」按鈕 <span aria-hidden="true">⬆︎</span></li><li>往下滑，點「<b>加入主畫面</b>」</li><li>按右上角「新增」</li></ol>`)
+    : (lang === 'en' ? `<ol class="install-steps"><li>Select Install on your home screen</li><li>If nothing happens, open the browser menu</li><li>Select <b>Install app</b> or <b>Add to Home Screen</b></li></ol>` : `<ol class="install-steps"><li>點上面的「安裝到手機桌面」</li><li>如果沒有反應：點瀏覽器右上角「⋮」選單</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li></ol>`);
   view(`<section class="solo install">
     <img class="app-icon" src="icons/icon-192.png" alt="" width="96" height="96">
-    <h1>活動登記</h1>
-    <p class="muted">把「建立活動登記圖卡」平台放到手機桌面，像 App 一樣一點就開。</p>
-    ${isStandalone() ? '<p class="posted">已經安裝好了，從桌面的圖示打開即可。</p>' : `
-      <button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>安裝到手機桌面</button>
+    <h1>${t('appTitle')}</h1>
+    <p class="muted">${t('installHelp')}</p>
+    ${isStandalone() ? `<p class="posted">${t('installed')}</p>` : `
+      <button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>${t('install')}</button>
       ${steps}`}
-    <p class="muted small">第一次從桌面打開時，會請你用 LINE 帳號登入一次。</p>
-    <button class="btn plain" id="go-platform" style="margin-top:14px">前往平台</button>
+    <p class="muted small">${t('installLogin')}</p>
+    <button class="btn plain" id="go-platform" style="margin-top:14px">${t('goPlatform')}</button>
   </section>`);
   const btn = $('do-install');
   if (btn) btn.onclick = async () => {
@@ -897,34 +943,52 @@ function installFlow() {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  addEventListener('load', () => {
+    const markReload = () => {
+      const key = 'sw-reloaded:' + APP_VERSION;
+      try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, '1'); } catch (e) {}
+      return true;
+    };
+    navigator.serviceWorker.register(`sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' })
+      .then(reg => reg.update())
+      .catch(() => {});
+    navigator.serviceWorker.addEventListener('message', ev => {
+      if (!ev.data || ev.data.type !== 'SW_UPDATED') return;
+      if (markReload()) location.reload();
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (markReload()) location.reload();
+    });
+  });
 }
 
 /* ================= 我的個人資料：查看與刪除 ================= */
-const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;">我的個人資料</a>`;
+const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;" data-i18n="myData">我的個人資料</a>`;
 const maskPhone = p => { const d = String(p || ''); return d.length >= 7 ? d.slice(0, 4) + '***' + d.slice(-3) : d; };
 
 async function myDataFlow() {
+  languageRedraw = null;
   view(loading());
-  document.title = '我的個人資料';
+  document.title = t('myData');
   const d = await api('myData');
-  const back = PARAMS.get('event') || PARAMS.get('share') ? '' : `<button class="btn plain" style="margin-top:12px" id="md-back">回到平台</button>`;
+  languageRedraw = () => myDataFlow();
+  const back = PARAMS.get('event') || PARAMS.get('share') ? '' : `<button class="btn plain" style="margin-top:12px" id="md-back">${t('extra0')}</button>`;
   if (!d.found) {
-    view(`<section class="solo">${ticket({ title: '我的個人資料' }, `<div class="result-msg"><p>系統裡沒有你的個人資料。</p><p class="muted">你還沒有登記過任何活動，或資料已經刪除。</p></div>`)}${back}</section>`);
+    view(`<section class="solo">${ticket({ title: t('myData') }, `<div class="result-msg"><p>${t('extra1')}</p><p class="muted">${t('extra2')}</p></div>`)}${back}</section>`);
     if ($('md-back')) $('md-back').onclick = () => publisherFlow();
     return;
   }
   view(`<section class="solo">
-    ${ticket({ title: '我的個人資料' }, `<div class="result-msg">
+    ${ticket({ title: t('myData') }, `<div class="result-msg">
       <dl class="mydata">
-        <dt>姓名</dt><dd>${esc(d.name || '（未留）')}</dd>
-        <dt>手機</dt><dd>${esc(maskPhone(d.phone) || '（未留）')}</dd>
+        <dt>${t('name')}</dt><dd>${esc(d.name || t('extra3'))}</dd>
+        <dt>${t('phone')}</dt><dd>${esc(maskPhone(d.phone) || t('extra3'))}</dd>
         <dt>LINE</dt><dd>${esc(d.lineName || '')}</dd>
       </dl>
-      <p style="margin-top:14px"><b>登記過的活動（${d.registrations.length}）</b></p>
-      ${d.registrations.length ? `<ul class="mydata-list">${d.registrations.map(r => `<li><span>${esc(r.title)}</span><time>${esc(r.time)}</time></li>`).join('')}</ul>` : '<p class="muted">沒有登記紀錄。</p>'}
-      <p class="muted" style="margin-top:14px">刪除後，你的姓名、手機和所有登記紀錄都會移除，各活動的名單、統計和之後的接龍都不會再有你。已經貼在群組裡的舊接龍訊息無法收回。以後想登記活動，重新填一次姓名和手機即可。</p>
-      <button class="btn cancel" id="md-del" style="margin-top:14px">刪除我的資料</button>
+      <p style="margin-top:14px"><b>${tf('myDataCount', {n: d.registrations.length})}</b></p>
+      ${d.registrations.length ? `<ul class="mydata-list">${d.registrations.map(r => `<li><span>${esc(r.title)}</span><time>${esc(r.time)}</time></li>`).join('')}</ul>` : `<p class="muted">${t('extra4')}</p>`}
+      <p class="muted" style="margin-top:14px">${t('extra5')}</p>
+      <button class="btn cancel" id="md-del" style="margin-top:14px">${t('extra6')}</button>
     </div>`)}
     ${back}
   </section>`);
@@ -932,18 +996,18 @@ async function myDataFlow() {
   const b = $('md-del');
   b.onclick = async () => {
     if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); b.textContent = '確定刪除？無法復原，再按一次';
-      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '刪除我的資料'; } }, 4000);
+      b.classList.add('armed'); b.textContent = t('extra7');
+      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = t('extra6'); } }, 4000);
       return;
     }
-    b.disabled = true; b.textContent = '刪除中';
+    b.disabled = true; b.textContent = t('extra8');
     try {
       const r = await api('deleteMyData');
       setSession(null);
       MEMBERS = null;
-      view(`<section class="solo">${ticket({ title: '已刪除你的資料' }, `<div class="result-msg"><p>已移除你的名單資料${r.logs ? `和 ${r.logs} 筆登記紀錄` : ''}。</p><p class="muted">謝謝你。以後想登記活動，再按圖卡重新填寫就好。</p></div>`, `<div class="stamp land ink" aria-hidden="true">已刪除</div>`)}
-        ${liff.isInClient() ? `<button class="btn plain" style="margin-top:18px" onclick="liff.closeWindow()">關閉</button>` : ''}</section>`);
-    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '刪除我的資料'; }
+      view(`<section class="solo">${ticket({ title: t('extra9') }, `<div class="result-msg"><p>${tf('myDataRemoved', {n: r.logs || 0})}</p><p class="muted">${t('extra10')}</p></div>`, `<div class="stamp land ink" aria-hidden="true">${t('extra11')}</div>`)}
+        ${liff.isInClient() ? `<button class="btn plain" style="margin-top:18px" onclick="liff.closeWindow()">${t('polish2')}</button>` : ''}</section>`);
+    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('extra6'); }
   };
 }
 
@@ -955,11 +1019,22 @@ function rememberEvent(ev) {
   if (!ev || !ev.id || DEMO) return;
   try { const m = JSON.parse(localStorage.getItem(EV_KEY) || '{}'); delete m[ev.id]; m[ev.id] = ev; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 10)).forEach(x => delete m[x]); localStorage.setItem(EV_KEY, JSON.stringify(m)); } catch (e) {}
 }
+const isClaimListEvent = ev => !!(ev && (ev.claimList || (ev.claims && ev.claims.length)));
+async function refreshEvent(ev) {
+  if (DEMO || !ev || !ev.id) return ev;
+  try {
+    const { event } = await api('event', { eventId: ev.id });
+    if (!event) return ev;
+    const merged = Object.assign({}, ev, event);
+    rememberEvent(merged);
+    return merged;
+  } catch (e) { return ev; }
+}
 function paintPending(ev) {
   if (RESULT_SHOWN) return;
   PENDING_PAINTED = true;
   if (ev.title) document.title = ev.title;
-  view(`<section class="solo">${ticket(ev, `<div class="result-msg"><p class="muted">登記中…</p>${loading()}</div>`)}</section>`);
+  view(`<section class="solo">${ticket(ev, `<div class="result-msg"><p class="muted">${t('polish3')}</p>${loading()}</div>`)}</section>`);
 }
 async function memberFlow(eventId) {
   if (!PENDING_PAINTED) view(loading());
@@ -971,14 +1046,16 @@ async function memberFlow(eventId) {
   showResult(r, eventId);
 }
 
-function showResult(r, eventId) {
+function showResult(r, eventId, redraw = false) {
+  languageRedraw = () => showResult(r, eventId, true);
   const ev = r.event || {};
   if (ev.title) document.title = ev.title;
   const done = (stamp, cls, line, sub) => { view(`<section class="solo">
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
         `<div class="stamp land ${cls}" aria-hidden="true">${stamp}</div>`)}
-      <button class="btn plain" style="margin-top:18px" id="fwd">分享給朋友</button>
-      ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
+      ${claimBoardHtml(ev)}
+      <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? t('shareClaims') : t('shareFriend')}</button>
+      ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
       ${myDataLink()}
     </section>`);
     $('fwd').onclick = () => shareWithSheet(ev, { member: true });
@@ -986,44 +1063,45 @@ function showResult(r, eventId) {
   const cap = ev.capacity ? `／${ev.capacity}` : '';
   switch (r.status) {
     case 'registered':
-      done('已登記', '', `${esc(r.name)}，登記完成。`, `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
-      postRoll(ev, r.names || [r.name], r.name);
+      done(t('registeredStamp'), '', tf('registeredMessage', {name: esc(r.name)}), `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
+      if (!redraw) postRoll(ev, r.names || [r.name], r.name);
       break;
     case 'already':
-      done('已登記', '', `${esc(r.name)}，你之前就登記了。`, `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
+      done(t('registeredStamp'), '', tf('alreadyMessage', {name: esc(r.name)}), `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
       addRepostButton(ev, r.names, r.name);
       if ((ev.questions || []).length) addEditAnswersButton(eventId, ev, r.name, r.answers || []);
       addCancelButton(eventId, r.name);
       break;
-    case 'full':        done('額滿', 'ink', '名額已經滿了。', '想候補請直接聯絡主辦人。'); break;
-    case 'ended':       done('截止', 'ink', '登記時間已經過了。', '有問題請直接聯絡主辦人。'); break;
-    case 'closed':      done('截止', 'ink', '這個活動已經停止登記。', '有問題請直接聯絡主辦人。'); break;
+    case 'full':        done(t('fullStamp'), 'ink', t('fullMessage'), t('fullHelp')); break;
+    case 'ended':       done(t('closedStamp'), 'ink', t('endedMessage'), t('contactOrganizer')); break;
+    case 'closed':      done(t('closedStamp'), 'ink', t('closedMessage'), t('contactOrganizer')); break;
     case 'updated':
-      done('已登記', '', `${esc(r.name)}，回答已更新。`, `${headcount(ev)}${cap}。`);
-      if (r.names) postRoll(ev, r.names, r.name, '更新了回答');
+      done(t('registeredStamp'), '', tf('updatedMessage', {name: esc(r.name)}), `${headcount(ev)}${cap}。`);
+      if (r.names && !redraw) postRoll(ev, r.names, r.name, '更新了回答');
       break;
     case 'cancelled':
-      done('已取消', 'ink', `${esc(r.name)}，已取消你的登記。`, `${headcount(ev)}${cap}。想參加可以再按一次圖卡登記。`);
-      if (r.names) postRoll(ev, r.names, r.name, '取消了登記');
+      done(t('cancelledStamp'), 'ink', tf('cancelledMessage', {name: esc(r.name)}), `${headcount(ev)}${cap}. ${t('cancelledHelp')}`);
+      if (r.names && !redraw) postRoll(ev, r.names, r.name, '取消了登記');
       break;
-    case 'not_registered': done('未登記', 'ink', '你目前沒有登記這個活動。', '想參加請再按一次圖卡登記。'); break;
+    case 'not_registered': done(t('notRegistered'), 'ink', t('notRegisteredMessage'), t('notRegisteredHelp')); break;
     case 'need_bind':   bindForm(eventId, ev); break;
     case 'need_answers': answerForm(eventId, ev, r.name); break;
-    case 'not_found':   bindForm(eventId, ev, '名單裡找不到這組姓名和手機。請確認輸入正確，或聯絡主辦人把你加進名單。'); break;
-    case 'bound_other': done('待確認', 'ink', '這筆名單資料已經綁定另一個 LINE 帳號。', '請聯絡主辦人協助處理。'); break;
-    default:            done('錯誤', 'ink', '收到無法辨識的回應。', '請稍後再試一次。');
+    case 'not_found':   bindForm(eventId, ev, t('notFoundMessage')); break;
+    case 'bound_other': done(t('boundOtherStamp'), 'ink', t('boundOtherMessage'), t('contactHelp')); break;
+    default:            done(t('errorStamp'), 'ink', t('unknownResponse'), t('tryAgain'));
   }
 }
 
 /** 以登記者名義在原本的聊天室貼出最新的接龍名單 */
 async function postRoll(ev, names, who, verb = '登記了') {
+  if (lang === 'en') verb = ({'登記了':'signed up for', '更新了回答':'updated answers for', '取消了登記':'cancelled signup for'})[verb] || verb;
   const note = $('posted');
   const say = t => { note.hidden = false; note.textContent = t; };
-  if (DEMO) return say('預覽模式：正式版會在群組貼出最新名單');
+  if (DEMO) return say(t('previewPosted'));
   const ctx = liff.isInClient() ? liff.getContext() : null;
   const type = ctx && ctx.type;
   if (!['group', 'room', 'utou'].includes(type)) {
-    return say(`名單沒有貼出：要從群組裡的圖卡打開才能貼（目前是 ${type || '外部瀏覽器'}）。登記本身已完成。`);
+    return say(tf('listNotPosted', {where:type || t('externalBrowser')}));
   }
   try {
     // 還沒同意「傳送訊息到聊天室」就先請他同意
@@ -1031,11 +1109,12 @@ async function postRoll(ev, names, who, verb = '登記了') {
       const p = await liff.permission.query('chat_message.write').catch(() => null);
       if (p && p.state === 'prompt') await liff.permission.requestAll().catch(() => {});
     }
+    ev = await refreshEvent(ev);
     await liff.sendMessages([buildRollFlex(ev, names, who, verb)]);
-    say('已在聊天室更新登記名單');
+    say(t('postedList'));
     return true;
   } catch (e) {
-    say(`名單沒有貼到聊天室（${e.code ? e.code + '：' : ''}${e.message}）。登記本身已完成。`);
+    say(tf('listPostFailed', {error:(e.code ? e.code + ': ' : '') + translateMessage(e.message)}));
     return false;
   }
 }
@@ -1045,15 +1124,15 @@ function addCancelButton(eventId, name) {
   const box = document.querySelector('.solo');
   if (!box) return;
   const b = document.createElement('button');
-  b.className = 'btn cancel'; b.style.marginTop = '10px'; b.textContent = '取消登記';
+  b.className = 'btn cancel'; b.style.marginTop = '10px'; b.textContent = t('cancelSignup');
   b.onclick = () => {
     if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); b.textContent = '確定取消登記？再按一次';
-      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '取消登記'; } }, 4000);
+      b.classList.add('armed'); b.textContent = t('confirmCancel');
+      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = t('cancelSignup'); } }, 4000);
       return;
     }
-    b.disabled = true; b.textContent = '取消中';
-    api('cancel', { eventId }).then(r => showResult(r, eventId)).catch(e => { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '取消登記'; });
+    b.disabled = true; b.textContent = t('cancelling');
+    api('cancel', { eventId }).then(r => showResult(r, eventId)).catch(e => { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('cancelSignup'); });
   };
   box.appendChild(b);
 }
@@ -1063,7 +1142,7 @@ function addRepostButton(ev, names, who) {
   const box = document.querySelector('.solo');
   if (!box || !names || !names.length) return;
   const b = document.createElement('button');
-  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = '在群組貼出目前名單';
+  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = isClaimListEvent(ev) ? t('repostClaims') : t('repostList');
   b.onclick = async () => { b.disabled = true; const ok = await postRoll(ev, names, who); b.disabled = !!ok; };
   box.insertBefore(b, box.querySelector('.ticket').nextSibling); // 放在「回到聊天室」上面
 }
@@ -1072,33 +1151,54 @@ function addRepostButton(ev, names, who) {
 /** 問題可能是舊格式的文字，或 { q, options }；有 options 就是下拉選單 */
 const qText = q => typeof q === 'string' ? q : (q && q.q) || '';
 const qOpts = q => (q && Array.isArray(q.options)) ? q.options : [];
+const claimNamesUnder = (ev, i) => {
+  if (!ev.claimList || qOpts((ev.questions || [])[i]).length) return '';
+  const names = (ev.claims && ev.claims[i]) || [];
+  const body = names.length
+    ? `<ul class="claim-list">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    : `<div class="claim-empty">${t('claimedNone')}</div>`;
+  return `<div class="claim-names"><div class="lab">${tf('claimedCount', {n: names.length})}</div>${body}</div>`;
+};
+const claimBoardHtml = ev => {
+  if (!ev.claimList) return '';
+  const items = (ev.questions || []).map((q, i) => {
+    if (qOpts(q).length) return '';
+    const names = (ev.claims && ev.claims[i]) || [];
+    const body = names.length
+      ? `<ul class="claim-list">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+      : `<div class="claim-empty">${t('claimedNone')}</div>`;
+    return `<div class="claim-block"><h3>${esc(qText(q))}</h3><div class="lab">${tf('claimedCount', {n: names.length})}</div>${body}</div>`;
+  }).filter(Boolean).join('');
+  return items ? `<div class="claim-board"><h2>${t('claimsOverview')}</h2>${items}</div>` : '';
+};
 const questionFields = ev => (ev.questions || []).map((q, i) => qOpts(q).length
-  ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">請選擇</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
-  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="選填"></label>`).join('');
+  ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">${t('selectOption')}</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
+  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="${ev.claimList ? t('claimPlaceholder') : t('optional')}">${claimNamesUnder(ev, i)}</label>`).join('');
 const collectAnswers = ev => (ev.questions || []).map((q, i) => (document.querySelector(`[data-ans="${i}"]`) || {}).value || '');
 
 function bindForm(eventId, ev, warn = '') {
+  languageRedraw = () => bindForm(eventId, ev, warn);
   const hasQ = (ev.questions || []).length > 0;
   view(`<section class="solo">
     ${ticket(ev, `<div class="result-msg">
-        <p><b>第一次登記，請留下姓名和手機</b></p>
-        <p class="muted" style="margin-bottom:14px">姓名和手機只要填這一次，之後按圖卡就直接登記。</p>
+        <p><b>${t('firstSignup')}</b></p>
+        <p class="muted" style="margin-bottom:14px">${t('firstSignupHelp')}</p>
         ${warn ? `<p class="warn" role="alert">${esc(warn)}</p>` : ''}
-        <label class="field"><span>姓名</span><input id="f-name" autocomplete="name"></label>
-        <label class="field"><span>手機</span><input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0912345678"></label>
+        <label class="field"><span>${t('name')}</span><input id="f-name" autocomplete="name"></label>
+        <label class="field"><span>${t('phone')}</span><input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0912345678"></label>
         ${questionFields(ev)}
-        <button id="f-go" class="btn send" style="margin-top:6px">確認並登記</button>
+        <button id="f-go" class="btn send" style="margin-top:6px">${t('confirmSignup')}</button>
       </div>`)}
   </section>`);
   const btn = $('f-go');
   btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = '確認中';
+    btn.disabled = true; btn.textContent = t('confirming');
     try {
       const body = { eventId, name: $('f-name').value, phone: $('f-phone').value };
       if (hasQ) body.answers = collectAnswers(ev);
       showResult(await api('bind', body), eventId);
     } catch (e) {
-      toast(e.message); btn.disabled = false; btn.textContent = '確認並登記';
+      toast(e.message); btn.disabled = false; btn.textContent = t('confirmSignup');
     }
   };
 }
@@ -1108,25 +1208,26 @@ function addEditAnswersButton(eventId, ev, name, answers) {
   const box = document.querySelector('.solo');
   if (!box) return;
   const b = document.createElement('button');
-  b.className = 'btn plain'; b.style.marginTop = '10px'; b.textContent = '修改我的回答';
+  b.className = 'btn plain'; b.style.marginTop = '10px'; b.textContent = t('editAnswers');
   b.onclick = () => answerForm(eventId, ev, name, answers);
   box.insertBefore(b, box.querySelector('#fwd'));
 }
 
 function answerForm(eventId, ev, name, current) {
+  languageRedraw = () => answerForm(eventId, ev, name, current);
   const editing = Array.isArray(current);
   view(`<section class="solo">
     ${ticket(ev, `<div class="result-msg">
-        <p><b>${esc(name)}，${editing ? '修改你的回答' : '登記前請回答'}</b></p>
-        <p class="muted" style="margin-bottom:14px">回答會顯示在群組的接龍名單上。</p>
+        <p><b>${esc(name)}，${editing ? t('editYourAnswers') : t('answerBeforeSignup')}</b></p>
+        <p class="muted" style="margin-bottom:14px">${ev.claimList ? t('claimInstructions') : t('answerInstructions')}</p>
         ${questionFields(ev)}
-        <button id="f-go" class="btn send" style="margin-top:6px">${editing ? '儲存回答' : '送出登記'}</button>
+        <button id="f-go" class="btn send" style="margin-top:6px">${editing ? t('saveAnswers') : t('submitSignup')}</button>
       </div>`)}
   </section>`);
   if (editing) current.forEach((v, i) => { const el = document.querySelector(`[data-ans="${i}"]`); if (el) el.value = v || ''; });
   const btn = $('f-go'), label = btn.textContent;
   btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = '送出中';
+    btn.disabled = true; btn.textContent = t('submitting');
     try { showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: collectAnswers(ev) }), eventId); }
     catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
   };
@@ -1135,11 +1236,12 @@ function answerForm(eventId, ev, name, current) {
 /* ================= 發布者平台 ================= */
 let TEMPLATES = []; // 刪除後保留下來的活動範本
 let ME = null, EVENTS = [], MEMBERS = null, TAB = 'new', ROUTE = { view: 'tabs' };
-const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '我要登記', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null });
+const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null, claimList: false });
 let draft = blankDraft();
 let editDraft = null;
 
 async function publisherFlow() {
+  languageRedraw = null;
   const cache = readCache();
   const restoreDraft = () => { try { const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (saved) { draft = { ...blankDraft(), ...saved }; localStorage.removeItem(DRAFT_KEY); setTimeout(() => toast('已登入，內容都還在，按「發送到 LINE 群組」繼續'), 300); } } catch (e) {} };
   const remindId = PARAMS.get('remind');
@@ -1196,20 +1298,21 @@ function copyText(text, done) {
 function go(route) { ROUTE = route; render(); }
 
 function render() {
+  languageRedraw = null;
   if (ROUTE.view === 'detail') return renderDetail(ROUTE.id);
   if (ROUTE.view === 'edit') return renderEdit(ROUTE.id);
   if (ROUTE.view === 'weekly') return renderWeekly();
-  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send">發送到 LINE 群組</button></div></div>` : '';
+  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send" data-i18n="send">${t('polish10')}</button></div></div>` : '';
   view(`
-    <header class="top"><a class="brand" href="./" id="home-link" aria-label="回到首頁"><img class="logo" src="icons/icon.svg?v=3" alt="" width="44" height="44"><h1>建立活動登記圖卡</h1></a><button class="help" id="help" type="button" aria-label="使用教學">?</button></header>
-    ${DEMO ? `<p class="demo-note">預覽模式：目前使用範例資料。</p>` : ''}
+    <header class="top"><a class="brand" href="./" id="home-link" aria-label="回到首頁" data-i18n-aria-label="home"><img class="logo" src="icons/icon.svg?v=3" alt="" width="44" height="44"><h1 data-i18n="heading">建立活動登記圖卡</h1></a><button class="help" id="help" type="button" aria-label="使用教學" data-i18n-aria-label="help">?</button></header>
+    ${DEMO ? `<p class="demo-note" data-i18n="previewMode">預覽模式：目前使用範例資料。</p>` : ''}
     <nav class="tabs" role="tablist">
-      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new">新活動</button>
-      <button role="tab" aria-selected="${TAB === 'sent'}" data-tab="sent">已發布<span class="n">${EVENTS.length}</span></button>
-      ${ME.isAdmin ? `<button role="tab" aria-selected="${TAB === 'members'}" data-tab="members">成員${MEMBERS ? `<span class="n">${MEMBERS.length}</span>` : ''}</button>` : ''}
+      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new"><span data-i18n="newEvent">新活動</span></button>
+      <button role="tab" aria-selected="${TAB === 'sent'}" data-tab="sent"><span data-i18n="published">已發布</span><span class="n">${EVENTS.length}</span></button>
+      ${ME.isAdmin ? `<button role="tab" aria-selected="${TAB === 'members'}" data-tab="members"><span data-i18n="members">成員</span>${MEMBERS ? `<span class="n">${MEMBERS.length}</span>` : ''}</button>` : ''}
     </nav>
     <div id="panel"></div>
-    <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link">安裝到手機桌面</a>'}${myDataLink()}</footer>
+    <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link" data-i18n="install">安裝到手機桌面</a>'}${myDataLink()}</footer>
     ${dock}`);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { TAB = b.dataset.tab; SELECTING = false; SELECTED.clear(); render(); });
   $('help').onclick = () => startTour(TOUR_STEPS);
@@ -1232,69 +1335,71 @@ const PRESET_QUESTIONS = [
 const splitOptions = t => [...new Set(String(t || '').split(/[,，、;；\n]+/).map(s => s.trim()).filter(Boolean))].slice(0, 60);
 /** 編輯用的問題格式：{ q, type: 'text' | 'select', optionsText } */
 const toDraftQuestion = q => ({ q: qText(q), type: qOpts(q).length ? 'select' : 'text', optionsText: qOpts(q).join('、') });
-const MAX_QUESTIONS = 5;
+const MAX_QUESTIONS = 10;
 
 function eventForm(d) {
-  const f = (k, label, attrs = '', help = '') => `<label class="field"><span>${label}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
+  const f = (k, key, attrs = '', help = '') => `<label class="field"><span data-i18n="${key}">${t(key)}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
   return `
-    <section class="pv-panel" aria-label="圖卡預覽">
-      <div class="pv-label"><span class="tag">圖卡預覽</span><small>群組裡的人會看到這張圖卡</small></div>
+    <section class="pv-panel" aria-label="圖卡預覽" data-i18n-aria-label="previewLabel">
+      <div class="pv-label"><span class="tag" data-i18n="previewLabel">圖卡預覽</span><small data-i18n="previewHelp">群組裡的人會看到這張圖卡</small></div>
       <div id="pv"></div>
       <div class="tone-pick">
-        <div class="tone-head"><h3>圖卡色調</h3><button type="button" class="btn plain small" id="tone-random">隨機換一個</button></div>
-        <div class="tones" role="radiogroup" aria-label="圖卡色調">
-          ${Object.entries(THEMES).map(([id, t]) => `<button type="button" role="radio" aria-checked="${d.theme === id}" data-tone="${id}" style="--sw:${t.btn};--sw2:${t.notch}"><i aria-hidden="true"></i><span>${t.name}</span></button>`).join('')}
+        <div class="tone-head"><h3 data-i18n="tone">圖卡色調</h3><button type="button" class="btn plain small" id="tone-random" data-i18n="randomTone">隨機換一個</button></div>
+        <div class="tones" role="radiogroup" aria-label="圖卡色調" data-i18n-aria-label="tone">
+          ${Object.entries(THEMES).map(([id, t]) => `<button type="button" role="radio" aria-checked="${d.theme === id}" data-tone="${id}" style="--sw:${t.btn};--sw2:${t.notch}"><i aria-hidden="true"></i><span data-i18n="theme${id[0].toUpperCase() + id.slice(1)}">${t.name}</span></button>`).join('')}
         </div>
       </div>
     </section>
-    <h2 class="form-title">填寫活動資訊</h2>
+    <h2 class="form-title" data-i18n="formTitle">填寫活動資訊</h2>
     ${kindPickHtml(d)}
-    <div class="group"><h2>活動</h2>
-      ${f('title', '活動名稱', 'maxlength="60"')}
+    <div class="group"><h2 data-i18n="event">活動</h2>
+      ${f('title', 'titleLabel', 'maxlength="60"')}
       <div class="row2">
-        ${f('start', '開始時間', 'type="datetime-local"')}
-        ${f('end', '結束時間', 'type="datetime-local"', '選填')}
+        ${f('start', 'start', 'type="datetime-local"')}
+        ${f('end', 'end', 'type="datetime-local"', t('optional'))}
       </div>
-      <label class="field"><span>地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂"></label>
-      <div class="field map-pick"><span>地圖位置 <small>選填</small></span>
+      <label class="field"><span data-i18n="location">地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂" data-i18n-placeholder="locationPlaceholder"></label>
+      <div class="field map-pick"><span><span data-i18n="mapLocation">地圖位置</span> <small data-i18n="optional">選填</small></span>
         <div class="map-row">
-          <input id="place-url" type="url" inputmode="url" value="${esc((String(d.place || '').match(URL_RE) || [''])[0])}" placeholder="貼上 Google 地圖的分享連結">
-          <button type="button" class="btn plain small" id="map-open">到 Google 地圖找</button>
+          <input id="place-url" type="url" inputmode="url" value="${esc((String(d.place || '').match(URL_RE) || [''])[0])}" placeholder="貼上 Google 地圖的分享連結" data-i18n-placeholder="mapPlaceholder">
+          <button type="button" class="btn plain small" id="map-open" data-i18n="mapOpen">到 Google 地圖找</button>
         </div>
         <div class="help" id="map-help"></div>
       </div>
     </div>
     <div id="plan-box" hidden></div>
-    <div class="group signup-only"><h2>名額與截止</h2>
+    <div class="group signup-only"><h2 data-i18n="capacitySection">名額與截止</h2>
       <div class="row2">
-        ${f('capacity', '人數上限', 'type="number" inputmode="numeric" min="0" placeholder="不限"')}
-        ${f('deadline', '登記截止', 'type="datetime-local"')}
+        ${f('capacity', 'capacity', 'type="number" inputmode="numeric" min="0" placeholder="不限" data-i18n-placeholder="unlimited"')}
+        ${f('deadline', 'deadline', 'type="datetime-local"')}
       </div>
-      <div class="help">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
+      <div class="help" data-i18n="capacityHelp">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
     </div>
-    <div class="group remind-pick"><h2>活動前提醒</h2>
-      <div class="r-opts" role="group" aria-label="提醒時段">
-        ${REMIND_OPTS.map(([h, label]) => `<button type="button" data-rh="${h}" aria-pressed="${(d.remind || []).includes(h)}">${label}</button>`).join('')}
+    <div class="group remind-pick"><h2 data-i18n="reminders">活動前提醒</h2>
+      <div class="r-opts" role="group" aria-label="提醒時段" data-i18n-aria-label="reminderTimes">
+        ${REMIND_OPTS.map(([h, label]) => `<button type="button" data-rh="${h}" aria-pressed="${(d.remind || []).includes(h)}" data-i18n="${h === 168 ? 'sevenDays' : h === 24 ? 'twentyFourHours' : 'oneHour'}">${label}</button>`).join('')}
       </div>
       <div class="help" id="r-help"></div>
       <div id="r-mail"></div>
     </div>
-    <div class="group"><h2>內容</h2>
-      <label class="field"><span>說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
-      <div class="field"><span>圖片</span>
+    <div class="group"><h2 data-i18n="content">內容</h2>
+      <label class="field"><span data-i18n="description">說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰" data-i18n-placeholder="descPlaceholder">${esc(d.desc)}</textarea><div class="help desc-help"><span data-i18n="descriptionHelp">${t('descriptionHelp')}</span><b id="desc-count"></b></div></label>
+      <div class="field"><span data-i18n="image">圖片</span>
         <div class="img-pick">
-          <label class="btn plain small">上傳圖片<input type="file" accept="image/*" id="img-file" hidden></label>
-          <button type="button" class="btn plain small" id="img-clear" ${d.image ? '' : 'hidden'}>移除圖片</button>
+          <label class="btn plain small"><span data-i18n="upload">上傳圖片</span><input type="file" accept="image/*" id="img-file" hidden></label>
+          <button type="button" class="btn plain small" id="img-clear" ${d.image ? '' : 'hidden'} data-i18n="removeImage">移除圖片</button>
           <span class="help" id="img-status"></span>
         </div>
-        <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://">
+        <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://" data-i18n-placeholder="imagePlaceholder">
       </div>
-      <div class="signup-only">${f('button', '按鈕文字', 'maxlength="20"')}</div>
+      <div class="signup-only">${f('button', 'buttonText', 'maxlength="20" data-i18n-placeholder="signupNow"')}</div>
     </div>
-    <div class="group signup-only"><h2>登記時要問的問題</h2>
-      <div class="help" style="margin:-4px 0 10px">選填。回答會跟名字一起顯示在接龍名單，例如「林剛強，10大區」。</div>
+    <div class="group signup-only"><h2 data-i18n="questions">登記時要問的問題</h2>
+      <div class="help" style="margin:-4px 0 10px" data-i18n="questionHelp">${t('questionHelp')}</div>
       <div id="q-list"></div>
       <div class="chips" id="q-chips"></div>
+      <label class="pl-switch" id="claim-list-row"><input type="checkbox" id="claim-list" ${d.claimList ? 'checked' : ''}><i></i><span data-i18n="claimMode">認領表模式（公開各題已填的名字）</span></label>
+      <div class="help" data-i18n="claimHelp">打開後，填寫頁會在每個自由填寫題下面列出大家填的名字（不會顯示電話）。適合時段認領。</div>
     </div>`;
 }
 
@@ -1313,6 +1418,8 @@ function bindEventForm(d) {
   document.querySelectorAll('[data-tone]').forEach(b => b.onclick = () => setTone(b.dataset.tone));
   $('tone-random').onclick = () => setTone(randomTheme(d.theme));
   drawQuestions(d);
+  const claimEl = $('claim-list');
+  if (claimEl) claimEl.onchange = () => { d.claimList = claimEl.checked; };
   document.querySelectorAll('[data-rh]').forEach(b => b.onclick = () => {
     const h = +b.dataset.rh;
     d.remind = (d.remind || []).includes(h) ? d.remind.filter(x => x !== h) : [...(d.remind || []), h];
@@ -1327,28 +1434,28 @@ function bindEventForm(d) {
 /* ---------- 活動前提醒 ----------
    個人帳號不能自動發到群組：到了時間寄 Email 給建立者（平台也會標示），建立者按一下就把提醒卡發出去 */
 const REMIND_OPTS = [[168, '前 7 天'], [24, '前 24 小時'], [1, '前 1 小時']];
-const remindName = h => (REMIND_OPTS.find(x => x[0] === h) || [0, ''])[1];
+const remindName = h => ({168: t('sevenDays'), 24: t('twentyFourHours'), 1: t('oneHour')})[h] || '';
 let NOTIFY_EMAIL = '';
 let editingMail = false;
 
 function drawRemind(d) {
   const has = !!d.start, on = has && (d.remind || []).length;
   document.querySelectorAll('[data-rh]').forEach(b => { b.disabled = !has; b.setAttribute('aria-pressed', String(has && d.remind.includes(+b.dataset.rh))); });
-  $('r-help').textContent = !has ? '先填開始時間，才能設定提醒。'
-    : on ? '到了時間會通知你，按一下就能把提醒卡發到群組。不用開著平台，通知會寄到你的 Email。'
-    : '不提醒。';
+  const reminderKey = !has ? 'remindStart' : on ? 'remindOn' : 'remindOff';
+  $('r-help').dataset.i18n = reminderKey;
+  $('r-help').textContent = t(reminderKey);
   const box = $('r-mail');
   if (!on) { box.innerHTML = ''; return; }
   if (NOTIFY_EMAIL && !editingMail) {
-    box.innerHTML = `<div class="remind-mail"><div class="help" style="margin:0">提醒通知會寄到 <b>${esc(NOTIFY_EMAIL)}</b>　<a href="#" id="mail-edit">修改</a></div></div>`;
+    box.innerHTML = `<div class="remind-mail"><div class="help" style="margin:0">${t('mailReminderTo')} <b>${esc(NOTIFY_EMAIL)}</b>　<a href="#" id="mail-edit">${t('polish22')}</a></div></div>`;
     $('mail-edit').onclick = e => { e.preventDefault(); editingMail = true; drawRemind(d); };
     return;
   }
   box.innerHTML = `<div class="remind-mail">
-      <label for="mail-in"><b>提醒要寄到哪個 Email？</b></label>
+      <label for="mail-in"><b>${t('polish20')}</b></label>
       <div class="row"><input id="mail-in" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(NOTIFY_EMAIL)}">
-        <button type="button" class="btn plain small" id="mail-save">儲存</button></div>
-      <div class="help" style="margin-top:6px">只用來寄提醒給你，所有活動共用，可隨時修改或清空。沒填的話，只有打開平台時才看得到「該發提醒了」。</div>
+        <button type="button" class="btn plain small" id="mail-save">${t('polish21')}</button></div>
+      <div class="help" style="margin-top:6px">${t('polish23')}</div>
     </div>`;
   $('mail-save').onclick = async () => {
     const b = $('mail-save'), v = $('mail-in').value.trim();
@@ -1386,10 +1493,12 @@ function bindPlace(d) {
     }
     d.place = [nameEl.value.trim(), m ? url : ''].filter(Boolean).join(' ');
     const p = placeInfo(d.place);
+    if (!urlEl.value.trim()) $('map-help').dataset.i18n = 'mapDefaultHelp';
+    else delete $('map-help').dataset.i18n;
     $('map-help').innerHTML = !urlEl.value.trim()
-      ? '沒貼的話，圖卡上點地點會用地名在 Google 地圖搜尋。要更準確：按「到 Google 地圖找」→ 選好地標 →「分享」→「複製連結」→ 貼回這裡。'
-      : m ? `✓ 圖卡上點地點會開這個位置　<a href="${esc(p.url)}" target="_blank" rel="noopener">先看看</a>`
-      : '<span style="color:var(--stamp)">這不是網址，請貼上 Google 地圖「分享」裡的連結</span>';
+      ? t('mapDefaultHelp')
+      : m ? `✓ ${t('mapValid')}　<a href="${esc(p.url)}" target="_blank" rel="noopener">${t('mapPreview')}</a>`
+      : `<span style="color:var(--stamp)">${t('mapInvalid')}</span>`;
     preview(d);
   };
   nameEl.addEventListener('input', sync);
@@ -1417,19 +1526,19 @@ function untilText(ev) {
   const s = startDate(ev); if (!s) return '';
   const ms = s - new Date();
   const hm = `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
-  if (ms <= 0) return '活動已開始';
-  if (ms < 90 * 60000) return `${Math.max(1, Math.round(ms / 60000))} 分鐘後開始`;
-  if (s.toDateString() === new Date().toDateString()) return `今天 ${hm} 開始`;
-  if (s.toDateString() === new Date(Date.now() + 86400000).toDateString()) return `明天 ${hm} 開始`;
-  if (ms < 48 * 3600000) return `${Math.round(ms / 3600000)} 小時後開始`;
-  return `還有 ${Math.round(ms / 86400000)} 天`;
+  if (ms <= 0) return t('polish29');
+  if (ms < 90 * 60000) return tf('startsMinutes', {n: Math.max(1, Math.round(ms / 60000))});
+  if (s.toDateString() === new Date().toDateString()) return tf('startsToday', {time: hm});
+  if (s.toDateString() === new Date(Date.now() + 86400000).toDateString()) return tf('startsTomorrow', {time: hm});
+  if (ms < 48 * 3600000) return tf('startsHours', {n: Math.round(ms / 3600000)});
+  return tf('startsDays', {n: Math.round(ms / 86400000)});
 }
 
 const optionsPreview = t => {
   const o = splitOptions(t);
-  if (!o.length) return '至少要填一個選項';
+  if (!o.length) return t('optionRequired');
   const shown = o.length > 8 ? [...o.slice(0, 3), '…', o[o.length - 1]] : o;
-  return `登記的人會看到 ${o.length} 個選項：${shown.map(esc).join('、')}`;
+  return t('optionsShown').replace('{n}', o.length).replace('{options}', shown.map(esc).join('、'));
 };
 
 /** 問題清單：已加的問題可改字、切換回答方式或刪除，下面是常用問題與「新增問題」 */
@@ -1437,19 +1546,19 @@ function drawQuestions(d) {
   const list = $('q-list'), chips = $('q-chips');
   list.innerHTML = d.questions.map((q, i) => `
     <div class="q-card">
-      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="40" placeholder="輸入問題">
-        <button type="button" class="q-del" data-qdel="${i}" aria-label="刪除這個問題">×</button></div>
-      <div class="q-type" role="group" aria-label="回答方式">
-        <button type="button" data-qtype="${i}" data-t="text" aria-pressed="${q.type !== 'select'}">自由填寫</button>
-        <button type="button" data-qtype="${i}" data-t="select" aria-pressed="${q.type === 'select'}">下拉選單</button>
+      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="80" placeholder="${t('questionInput')}">
+        <button type="button" class="q-del" data-qdel="${i}" aria-label="${t('deleteQuestion')}">×</button></div>
+      <div class="q-type" role="group" aria-label="${t('answerType')}">
+        <button type="button" data-qtype="${i}" data-t="text" aria-pressed="${q.type !== 'select'}">${t('freeText')}</button>
+        <button type="button" data-qtype="${i}" data-t="select" aria-pressed="${q.type === 'select'}">${t('dropdown')}</button>
       </div>
-      ${q.type === 'select' ? `<input class="q-opts" data-qopts="${i}" value="${esc(q.optionsText || '')}" placeholder="選項，用頓號分開，例如：北區、中區、南區">
+      ${q.type === 'select' ? `<input class="q-opts" data-qopts="${i}" value="${esc(q.optionsText || '')}" placeholder="${t('questionOptions')}">
         <div class="help" data-qprev="${i}">${optionsPreview(q.optionsText)}</div>` : ''}
     </div>`).join('');
   const room = d.questions.length < MAX_QUESTIONS;
   const unused = PRESET_QUESTIONS.filter(p => !d.questions.some(x => x.q === p.q));
-  chips.innerHTML = room ? unused.map((p, n) => `<button type="button" class="chip" data-qpreset="${PRESET_QUESTIONS.indexOf(p)}">＋ ${esc(p.q)}${p.type === 'select' ? '（下拉）' : ''}</button>`).join('')
-    + `<button type="button" class="chip new" data-qnew>＋ 新增問題</button>` : `<span class="help">最多 ${MAX_QUESTIONS} 個問題</span>`;
+  chips.innerHTML = room ? unused.map((p, n) => `<button type="button" class="chip" data-qpreset="${PRESET_QUESTIONS.indexOf(p)}">＋ <span data-i18n="${['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]}">${esc(t(['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]))}</span>${p.type === 'select' ? `<span data-i18n="questionSelect">${t('questionSelect')}</span>` : ''}</button>`).join('')
+    + `<button type="button" class="chip new" data-qnew data-i18n="newQuestion">${t('newQuestion')}</button>` : `<span class="help">${t('questionLimit').replace('{n}', MAX_QUESTIONS)}</span>`;
   list.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { d.questions[+el.dataset.q].q = el.value; });
   list.querySelectorAll('[data-qopts]').forEach(el => el.oninput = () => {
     d.questions[+el.dataset.qopts].optionsText = el.value;
@@ -1475,18 +1584,18 @@ async function uploadPicked(input, d) {
   input.value = '';
   if (!file) return;
   const status = $('img-status');
-  status.textContent = '上傳中…';
+  status.textContent = t('uploading');
   try {
     const dataUrl = await shrinkImage(file, 1200, 0.85);
     if (DEMO) { d.image = dataUrl; }
     else { d.image = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url; }
     document.querySelector('[data-k=image]').value = DEMO ? '' : d.image;
     $('img-clear').hidden = false;
-    status.textContent = '已上傳';
+    status.textContent = t('uploaded');
     preview(d);
   } catch (e) {
     status.textContent = '';
-    toast('上傳失敗：' + e.message);
+    toast(t('uploadFailed') + e.message);
   }
 }
 
@@ -1502,7 +1611,7 @@ function shrinkImage(file, maxW, quality) {
       URL.revokeObjectURL(img.src);
       resolve(c.toDataURL('image/jpeg', quality));
     };
-    img.onerror = () => reject(new Error('無法讀取這張圖片'));
+    img.onerror = () => reject(new Error(t('imageReadFailed')));
     img.src = URL.createObjectURL(file);
   });
 }
@@ -1512,7 +1621,7 @@ function fmtRange(start, end) {
   const p = s => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
   const a = p(start); if (!a) return '';
   const b = p(end);
-  const day = d => `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
+  const day = d => lang === 'en' ? `${d.getMonth() + 1}/${d.getDate()} (${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]})` : `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
   const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   let t = `${day(a)} ${hm(a)}`;
   if (b) t += a.toDateString() === b.toDateString() ? `–${hm(b)}` : ` – ${day(b)} ${hm(b)}`;
@@ -1524,12 +1633,12 @@ function preview(d) {
   const cd = cardDesc(d.desc);
   const meeting = d.kind === 'meeting' && d.plan;
   $('pv').innerHTML = ticket({ ...d, desc: cd.text, title: d.title.trim(), date: fmtRange(d.start, d.end) || d.date, capacity: meeting && !d.plan.signup ? 0 : d.capacity, deadline: meeting && !d.plan.signup ? '' : d.deadline },
-    meeting ? planStubHtml(d) : `<div class="stub"><span class="notch"></span><span class="fake-btn">${esc(d.button.trim() || '我要登記')}</span></div>`);
+    meeting ? planStubHtml(d) : `<div class="stub"><span class="notch"></span><span class="fake-btn">${esc(d.button.trim() || t('signupNow'))}</span></div>`);
 }
 
 const toPayload = d => ({
   ...d,
-  button: d.button.trim() || '我要登記',
+  button: d.button.trim() || t('signupNow'),
   start: (d.start || '').replace('T', ' '), end: (d.end || '').replace('T', ' '), deadline: (d.deadline || '').replace('T', ' '),
   questions: d.questions.filter(q => q.q.trim()).map(q => ({ q: q.q.trim(), options: q.type === 'select' ? splitOptions(q.optionsText) : [] })),
   remind: d.start ? (d.remind || []) : [],
@@ -1537,7 +1646,7 @@ const toPayload = d => ({
   ...(d.kind === 'meeting' && d.plan && !d.plan.signup ? { capacity: '', deadline: '', questions: [] } : {}),
 });
 /** 下拉選單的題目一定要有選項 */
-const questionProblem = d => { const bad = d.questions.find(q => q.q.trim() && q.type === 'select' && !splitOptions(q.optionsText).length); return bad ? `「${bad.q.trim()}」是下拉選單，請填寫選項` : ''; };
+const questionProblem = d => { const bad = d.questions.find(q => q.q.trim() && q.type === 'select' && !splitOptions(q.optionsText).length); return bad ? tf('questionNeedsOptions', {name:bad.q.trim()}) : ''; };
 
 /* ---------- 從過去的活動套用 ---------- */
 /** 自己建立過的活動＋刪除後保留的範本，同名只留最新一筆，最多 8 個 */
@@ -1550,16 +1659,16 @@ function templateList() {
 function templatesHtml() {
   const list = templateList();
   if (!list.length) return '';
-  return `<section class="templates" aria-label="從過去的活動套用">
-    <h2>從過去的活動套用</h2>
+  return `<section class="templates" data-i18n-aria-label="templateHeading">
+    <h2 data-i18n="templateHeading">${t('polish36')}</h2>
     <div class="tpl-row">${list.map((e, i) => `
       <div class="tpl-wrap">
         <button type="button" class="tpl" data-tpl="${i}" style="--tc:${themeOf(e).btn}">
-          <b>${esc(e.title)}</b><small>${esc(e.place ? placeInfo(e.place).name : '未填地點')}</small>${e.saved ? '<small class="saved">已刪除的活動</small>' : ''}
+          <b>${esc(e.title)}</b><small>${esc(e.place ? placeInfo(e.place).name : t('noLocation'))}</small>${e.saved ? `<small class="saved" data-i18n="deletedEvent">${t('deletedEvent')}</small>` : ''}
         </button>
-        ${e.saved ? `<button type="button" class="tpl-x" data-tpldel="${i}" aria-label="移除「${esc(e.title)}」這個範本">×</button>` : ''}
+        ${e.saved ? `<button type="button" class="tpl-x" data-tpldel="${i}" aria-label="${esc(tf('removeTemplate', {name:e.title}))}">×</button>` : ''}
       </div>`).join('')}</div>
-    <p class="help">套用後可以再修改；時間不會帶入，請填新的時間。</p>
+    <p class="help" data-i18n="templateHelp">套用後可以再修改；時間不會帶入，請填新的時間。</p>
   </section>`;
 }
 
@@ -1567,9 +1676,9 @@ function bindTemplates() {
   const list = templateList();
   document.querySelectorAll('[data-tpldel]').forEach(b => b.onclick = async () => {
     const e = list[+b.dataset.tpldel];
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '移除？'; setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '×'; } }, 3000); return; }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = t('polish30'); setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '×'; } }, 3000); return; }
     b.disabled = true;
-    try { TEMPLATES = (await api('deleteTemplate', { title: e.title })).templates; toast(`已移除範本「${e.title}」`); render(); }
+    try { TEMPLATES = (await api('deleteTemplate', { title: e.title })).templates; toast(tf('templateRemoved', {name:e.title})); render(); }
     catch (err) { toast(err.message); b.disabled = false; }
   });
   document.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
@@ -1582,16 +1691,18 @@ function bindTemplates() {
       questions: (e.questions || []).map(toDraftQuestion),
       theme: e.theme || 'classic',
       kind: e.plan ? 'meeting' : 'simple', plan: e.plan ? planForEdit(e.plan) : null,
+      claimList: !!e.claimList,
     };
     render();
     const start = document.querySelector('[data-k=start]');
     if (start) { start.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => start.focus(), 400); }
-    toast(`已套用「${e.title}」，請填新的時間`);
+    toast(tf('templateApplied', {name:e.title}));
   });
 }
 
 function renderCompose() {
   $('panel').innerHTML = templatesHtml() + eventForm(draft);
+  applyI18n($('panel'));
   bindTemplates();
   bindEventForm(draft);
   $('send').onclick = createAndSend;
@@ -1608,22 +1719,22 @@ async function createAndSend() {
     return;
   }
   const btn = $('send');
-  btn.disabled = true; btn.textContent = '建立中';
+  btn.disabled = true; btn.textContent = t('polish4');
   try {
     const { event } = await api('createEvent', { event: toPayload(draft) });
-    btn.textContent = '選擇群組';
+    btn.textContent = t('polish5');
     const ok = await share(event);
     draft = blankDraft();
     await refreshEvents();
     TAB = 'sent'; go({ view: 'detail', id: event.id });
     // 成功：跳出成功頁；取消：活動已建立，停在詳情頁，可以之後再發
-    if (ok) sentSheet({ title: '活動已建立並發送', sub: event.title, actions: [
-      { label: '查看活動' },
-      { label: '再發到其他群組', run: () => shareWithSheet(event) },
-      { label: '建立下一個活動', run: () => { TAB = 'new'; go({ view: 'tabs' }); } } ] });
+    if (ok) sentSheet({ title: t('polish6'), sub: event.title, actions: [
+      { label: t('polish7') },
+      { label: t('polish8'), run: () => shareWithSheet(event) },
+      { label: t('polish9'), run: () => { TAB = 'new'; go({ view: 'tabs' }); } } ] });
     else toast('活動已建立，還沒發送；可以在這裡按「發送到群組」');
   } catch (e) {
-    toast(e.message); btn.disabled = false; btn.textContent = '發送到 LINE 群組';
+    toast(e.message); btn.disabled = false; btn.textContent = t('polish10');
   }
 }
 
@@ -1644,7 +1755,7 @@ function renderSentList() {
   const panel = $('panel');
   if (!EVENTS.length) {
     SELECTING = false; SELECTED.clear();
-    panel.innerHTML = `<div class="empty"><p>還沒有發布過活動。</p><button class="btn send" id="go-new">建立第一個活動</button></div>`;
+    panel.innerHTML = `<div class="empty"><p>${t('noPublished')}</p><button class="btn send" id="go-new">${t('createFirst')}</button></div>`;
     $('go-new').onclick = () => { TAB = 'new'; render(); };
     return;
   }
@@ -1654,29 +1765,29 @@ function renderSentList() {
   const due = EVENTS.filter(e => dueReminders(e).length);
   panel.innerHTML = `
     ${!SELECTING && due.length ? `<div class="cleanup due">
-      <p><b>⏰ ${due.length} 個活動該發提醒了</b><br><span>${due.map(e => esc(e.title)).join('、')}</span></p>
-      <button class="btn plain small" id="go-due">去發提醒</button>
+      <p><b>${t('dueCount').replace('{n}', due.length)}</b><br><span>${due.map(e => esc(e.title)).join('、')}</span></p>
+      <button class="btn plain small" id="go-due">${t('sendReminder')}</button>
     </div>` : ''}
     ${!SELECTING && past.length ? `<div class="cleanup">
-      <p><b>有 ${past.length} 個活動已經結束</b><br><span>可以刪除清理。刪除後內容會保留成範本，之後還能一鍵套用。</span></p>
-      <button class="btn plain small" id="sel-past">選取已結束的活動</button>
+      <p><b>${t('pastCount').replace('{n}', past.length)}</b><br><span>${t('pastHelp')}</span></p>
+      <button class="btn plain small" id="sel-past">${t('selectPast')}</button>
     </div>` : ''}
     <div class="list-head">
-      <span>${SELECTING ? `已選 ${SELECTED.size} 個` : `${EVENTS.length} 個活動`}</span>
+      <span>${SELECTING ? t('selectedCount').replace('{n}', SELECTED.size) : t('eventCount').replace('{n}', EVENTS.length)}</span>
       <span class="list-acts">
-        ${SELECTING ? `<button class="btn plain small" id="sel-all">${allOn ? '全部取消' : '全選'}</button>` : ''}
-        <button class="btn plain small" id="sel-toggle">${SELECTING ? '完成' : '選取'}</button>
+        ${SELECTING ? `<button class="btn plain small" id="sel-all">${allOn ? t('deselectAll') : t('selectAll')}</button>` : ''}
+        <button class="btn plain small" id="sel-toggle">${SELECTING ? t('done') : t('select')}</button>
       </span>
     </div>
     <div class="stubs ${SELECTING ? 'selecting' : ''}">${EVENTS.map(e => `
     <button class="stub-card ${isPast(e) ? 'past' : ''}" data-open="${esc(e.id)}" ${SELECTING ? `role="checkbox" aria-checked="${SELECTED.has(e.id)}"` : ''} style="border-left: 6px solid ${themeOf(e).btn}">
       <div class="info">${SELECTING ? '<span class="check" aria-hidden="true"></span>' : ''}
-        <div class="t">${e.plan ? '<span class="pl-kind">聚會</span>' : ''}${esc(e.title)}</div>
-        <div class="d">${esc(e.date || '未填時間')}${ME.isAdmin && e.creator ? `　由 ${esc(e.creator)} 建立` : ''}</div>
-        ${isPast(e) ? '<span class="state over">活動已結束</span>' : stateTag(e.state)}${dueReminders(e).length ? ' <span class="state remind">該發提醒</span>' : ''}
+        <div class="t">${e.plan ? `<span class="pl-kind">${t('meetingBadge')}</span>` : ''}${esc(e.title)}</div>
+        <div class="d">${esc(e.date || t('noTime'))}${ME.isAdmin && e.creator ? `　${tf('createdBy', {name: esc(e.creator)})}` : ''}</div>
+        ${isPast(e) ? `<span class="state over">${t('eventEnded')}</span>` : stateTag(e.state)}${dueReminders(e).length ? ` <span class="state remind">${t('reminderDue')}</span>` : ''}
       </div>
-      ${e.plan && !e.plan.signup ? `<div class="count"><b>${planGap(e.plan) || '✓'}</b><small>${planGap(e.plan) ? '服事待補' : '服事排滿'}</small></div>`
-        : `<div class="count"><b>${e.count}</b><small>${e.capacity ? `／${e.capacity} 人` : '人登記'}${hasGuests(e) ? `<br>共 ${totalOf(e)} 人` : ''}</small></div>`}
+      ${e.plan && !e.plan.signup ? `<div class="count"><b>${planGap(e.plan) || '✓'}</b><small>${planGap(e.plan) ? t('serviceNeeded') : t('serviceFilled')}</small></div>`
+        : `<div class="count"><b>${e.count}</b><small>${e.capacity ? tf('capacityUnit', {n:e.capacity}) : t('countUnit')}${hasGuests(e) ? `<br>${tf('totalUnit', {n: totalOf(e)})}` : ''}</small></div>`}
     </button>`).join('')}</div>`;
   panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('pointerdown', () => { if (!DETAIL_CACHE[b.dataset.open]) fetchDetail(b.dataset.open).catch(() => {}); }, { once: true }));
   panel.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
@@ -1695,7 +1806,7 @@ function renderSentList() {
   if (!SELECTING) return;
   const dock = document.createElement('div');
   dock.className = 'dock'; dock.id = 'bulk-dock';
-  dock.innerHTML = `<div class="inner"><button class="btn danger-fill" id="bulk-del" ${SELECTED.size ? '' : 'disabled'}>刪除所選活動（${SELECTED.size}）</button></div>`;
+  dock.innerHTML = `<div class="inner"><button class="btn danger-fill" id="bulk-del" ${SELECTED.size ? '' : 'disabled'}>${tf('bulkDelete', {n: SELECTED.size})}</button></div>`;
   $app.appendChild(dock);
   const del = $('bulk-del');
   del.onclick = async () => {
@@ -1703,18 +1814,18 @@ function renderSentList() {
     const regs = EVENTS.filter(e => SELECTED.has(e.id)).reduce((n, e) => n + (e.count || 0), 0);
     if (!del.classList.contains('armed')) {
       del.classList.add('armed');
-      del.textContent = `確定刪除 ${ids.length} 個活動？${regs ? `${regs} 筆登記也會刪除，` : ''}再按一次`;
-      setTimeout(() => { if (del.isConnected && !del.disabled) { del.classList.remove('armed'); del.textContent = `刪除所選活動（${SELECTED.size}）`; } }, 4000);
+      del.textContent = tf('bulkConfirm', {n:ids.length, records:regs ? tf('deleteRecords', {n:regs}) : ''});
+      setTimeout(() => { if (del.isConnected && !del.disabled) { del.classList.remove('armed'); del.textContent = `${tf('bulkDelete', {n: SELECTED.size})}`; } }, 4000);
       return;
     }
-    del.disabled = true; del.textContent = '刪除中';
+    del.disabled = true; del.textContent = t('polish18');
     try {
       const r = await api('deleteEvents', { eventIds: ids });
-      toast(`已刪除 ${r.events} 個活動${r.logs ? `、${r.logs} 筆登記` : ''}，內容已保留成範本`);
+      toast(tf('bulkDeleted', {n:r.events, records:r.logs ? tf('deletedRecords', {n:r.logs}) : ''}));
       SELECTING = false; SELECTED.clear();
       await refreshEvents();
       render();
-    } catch (e) { toast(e.message); del.disabled = false; del.classList.remove('armed'); del.textContent = `刪除所選活動（${SELECTED.size}）`; }
+    } catch (e) { toast(e.message); del.disabled = false; del.classList.remove('armed'); del.textContent = `${tf('bulkDelete', {n: SELECTED.size})}`; }
   };
 }
 
@@ -1747,7 +1858,7 @@ async function renderDetail(id) {
   const here = () => ROUTE.view === 'detail' && ROUTE.id === id;
   const cached = DETAIL_CACHE[id], ev0 = EVENTS.find(x => x.id === id);
   if (cached) drawDetail(cached);
-  else view(`<div class="subbar"><button class="back" id="back">‹ 已發布</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? `／${ev0.capacity} 人` : '人登記'}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
+  else view(`<div class="subbar"><button class="back" id="back">‹ ${t('published')}</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? tf('capacityUnit', {n:ev0.capacity}) : t('countUnit')}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
   if (!cached) $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   let d;
   try { d = await fetchDetail(id); }
@@ -1762,21 +1873,21 @@ function drawDetail(d, keepScroll) {
   const i = EVENTS.findIndex(x => x.id === ev.id); if (i >= 0) EVENTS[i] = ev;
 
   view(`
-    <div class="subbar"><button class="back" id="back">‹ 已發布</button><button class="btn plain small" id="edit">編輯</button></div>
-    ${ticket(ev, signupOn ? `<div class="stub tally"><b>${ev.count}</b><span>${ev.capacity ? `／${ev.capacity} 人` : '人登記'}${hasGuests(ev) ? `<br><small>＋同行 ${ev.guests} 位，共 ${totalOf(ev)} 人</small>` : ''}</span>${stateTag(ev.state)}</div>`
-      : `<div class="stub tally"><b>${planGap(ev.plan)}</b><span>${planGap(ev.plan) ? '位服事待補' : '服事已排滿'}</span></div>`)}
+    <div class="subbar"><button class="back" id="back">‹ ${t('published')}</button><button class="btn plain small" id="edit">${t('edit')}</button></div>
+    ${ticket(ev, signupOn ? `<div class="stub tally"><b>${ev.count}</b><span>${ev.capacity ? tf('capacityUnit', {n:ev.capacity}) : t('countUnit')}${hasGuests(ev) ? `<br><small>${tf('guestsTotal', {guests:ev.guests, total:totalOf(ev)})}</small>` : ''}</span>${stateTag(ev.state)}</div>`
+      : `<div class="stub tally"><b>${planGap(ev.plan)}</b><span>${planGap(ev.plan) ? t('serviceNeededShort') : t('serviceFull')}</span></div>`)}
     <div class="btn-row" ${signupOn ? '' : 'style="grid-template-columns:1fr"'}>
-      <button class="btn send" id="share">發送到群組</button>
-      ${signupOn ? `<button class="btn plain" id="toggle">${ev.open ? '停止登記' : '重新開放'}</button>` : ''}
+      <button class="btn send" id="share">${t('sendGroup')}</button>
+      ${signupOn ? `<button class="btn plain" id="toggle">${ev.open ? t('stopSignup') : t('reopen')}</button>` : ''}
     </div>
     ${remindBoxHtml(ev)}
-    ${ev.plan ? `<div class="roll-head"><h2>流程與配搭</h2><button class="btn plain small" id="copy-plan">複製文字</button></div>${planViewHtml(ev, '', false)}` : ''}
+    ${ev.plan ? `<div class="roll-head"><h2>${t('flowAndService')}</h2><button class="btn plain small" id="copy-plan">${t('copyText')}</button></div>${planViewHtml(ev, '', false)}` : ''}
     ${signupOn ? `${statsHtml(ev, list)}
-    <div class="roll-head"><h2>登記名單</h2>${list.length ? `<button class="btn plain small" id="copy">複製名單</button>` : ''}</div>
+    <div class="roll-head"><h2>${t('signupList')}</h2>${list.length ? `<button class="btn plain small" id="copy">${t('copyList')}</button>` : ''}</div>
     ${list.length ? `<ol class="roll">${list.map(a => `
         <li><span class="nm">${esc(a.name)}${answerText(ev, a) ? `<small class="ans">${esc(answerText(ev, a))}</small>` : ''}${a.lineName && a.lineName !== a.name ? `<small>LINE：${esc(a.lineName)}</small>` : ''}</span><time>${esc(a.time)}</time></li>`).join('')}</ol>`
-      : `<div class="empty">還沒有人登記。把圖卡發到群組，大家就能一鍵登記。</div>`}` : ''}
-    <button class="btn cancel" style="margin-top:28px" id="del">刪除活動</button>`);
+      : `<div class="empty">${t('noSignups')}</div>`}` : ''}
+    <button class="btn cancel" style="margin-top:28px" id="del">${t('deleteEvent')}</button>`);
 
   $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   $('edit').onclick = () => go({ view: 'edit', id: ev.id });
@@ -1787,17 +1898,17 @@ function drawDetail(d, keepScroll) {
     const b = $('del');
     if (!b.classList.contains('armed')) {
       b.classList.add('armed');
-      b.textContent = list.length ? `確定刪除？${list.length} 筆登記也會一起刪除` : '確定刪除這個活動？';
-      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '刪除活動'; } }, 4000);
+      b.textContent = list.length ? tf('deleteWithSignups', {n:list.length}) : t('deleteConfirm');
+      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = t('polish19'); } }, 4000);
       return;
     }
-    b.disabled = true; b.textContent = '刪除中';
+    b.disabled = true; b.textContent = t('polish18');
     try {
       await api('deleteEvent', { eventId: ev.id });
-      toast(`已刪除「${ev.title}」，內容已保留成範本，之後可在「新活動」一鍵套用。`);
+      toast(tf('eventDeleted', {name:ev.title}));
       await refreshEvents();
       TAB = 'sent'; go({ view: 'tabs' });
-    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '刪除活動'; }
+    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('polish19'); }
   };
   if ($('copy-plan')) $('copy-plan').onclick = () => copyText(planText(ev), '已複製流程與配搭');
   if ($('toggle')) $('toggle').onclick = async () => {
@@ -1806,7 +1917,7 @@ function drawDetail(d, keepScroll) {
     catch (e) { toast(e.message); $('toggle').disabled = false; }
   };
   if ($('copy')) $('copy').onclick = () => copyText(
-    `${ev.title}\n登記 ${list.length} 人${ev.capacity ? `／上限 ${ev.capacity}` : ''}\n` + list.map((a, n) => `${n + 1}. ${[a.name].concat((a.answers || []).filter(Boolean)).join('，')}`).join('\n'),
+    `${ev.title}\n${tf('countRegistered',{n:list.length})}${ev.capacity ? ` / ${t('slots')} ${ev.capacity}` : ''}\n` + list.map((a, n) => `${n + 1}. ${[a.name].concat((a.answers || []).filter(Boolean)).join('，')}`).join('\n'),
     '已複製名單');
   if (keepScroll) window.scrollTo(0, y);
 }
@@ -1818,20 +1929,20 @@ function remindBoxHtml(ev) {
   const due = dueReminders(ev);
   const lines = (ev.remind || []).map(h => {
     const at = new Date(s - h * 3600000);
-    const st = (ev.reminded || []).includes(h) ? '✓ 已發' : due.includes(h) ? '<b style="color:var(--stamp)">該發了</b>' : `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 通知你`;
+    const st = (ev.reminded || []).includes(h) ? t('polish24') : due.includes(h) ? `<b style="color:var(--stamp)">${t('polish25')}</b>` : `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} ${t('reminderAt')}`;
     return `<li><b>${remindName(h)}</b>　${st}</li>`;
   }).join('');
   return `<section class="remind-box ${due.length ? 'due' : ''}">
-    <h3>⏰ 活動提醒　<small style="font-weight:400;color:var(--ink-2)">${esc(untilText(ev))}</small></h3>
-    ${lines ? `<ul>${lines}</ul>` : `<ul><li>沒有設定提醒時段，可以按「編輯」加上。</li></ul>`}
-    <button class="btn ${due.length ? 'send' : 'plain'}" id="remind-send">發提醒到群組</button>
+    <h3>⏰ ${t('reminders')}　<small style="font-weight:400;color:var(--ink-2)">${esc(untilText(ev))}</small></h3>
+    ${lines ? `<ul>${lines}</ul>` : `<ul><li>${t('polish27')}</li></ul>`}
+    <button class="btn ${due.length ? 'send' : 'plain'}" id="remind-send">${t('polish28')}</button>
   </section>`;
 }
 
 async function sendReminder(ev) {
   const b = $('remind-send');
   b.disabled = true;
-  if (DEMO) { b.disabled = false; sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] }); return; }
+  if (DEMO) { b.disabled = false; sentSheet({ title: t('polish17'), sub: ev.title, actions: [{ label: t('polish15') }, { label: t('polish8'), run: () => sendReminder(ev) }] }); return; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單'); b.disabled = false; return; }
   try {
@@ -1840,10 +1951,10 @@ async function sendReminder(ev) {
     const offsets = dueReminders(ev);
     if (offsets.length) await api('markReminded', { eventId: ev.id, offsets });
     b.disabled = false;
-    sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] });
+    sentSheet({ title: t('polish17'), sub: ev.title, actions: [{ label: t('polish15') }, { label: t('polish8'), run: () => sendReminder(ev) }] });
     await refreshEvents();
     delete DETAIL_CACHE[ev.id]; renderDetail(ev.id);
-  } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
+  } catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); b.disabled = false; }
 }
 
 let STAT_COPY = [];
@@ -1858,8 +1969,8 @@ function statsHtml(ev, list) {
   list.forEach(a => { const d = String(a.time).split(' ')[0]; days.set(d, (days.get(d) || 0) + 1); });
   const dayList = [...days].slice(-14);
   const peak = Math.max(...dayList.map(d => d[1]));
-  const trend = `<div class="stat"><h3>登記趨勢</h3><p class="meta">共 ${list.length} 人，每天登記人數</p>
-    <div class="chart" role="img" aria-label="${dayList.map(([d, n]) => `${d} ${n} 人`).join('，')}">
+  const trend = `<div class="stat"><h3>${t('signupTrend')}</h3><p class="meta">${tf('trendMeta', {n:list.length})}</p>
+    <div class="chart" role="img" aria-label="${dayList.map(([d, n]) => `${d} ${n} ${t('people')}`).join('，')}">
       ${dayList.map(([d, n]) => `<div class="col"><div class="track"><span class="n">${n}</span><i style="height:${Math.max(6, n / peak * 100)}%"></i></div><span class="d">${esc(d)}</span></div>`).join('')}
     </div></div>`;
 
@@ -1872,19 +1983,19 @@ function statsHtml(ev, list) {
     const q = qText(qObj), opts = qOpts(qObj);
     const all = list.map(a => ({ name: a.name, v: String((a.answers || [])[i] || '').trim() }));
     const filled = all.filter(x => x.v), blank = all.filter(x => !x.v);
-    const head = (copy) => `<div class="stat-head"><div><h3>${esc(q)}</h3><p class="meta">已回答 ${filled.length}／${list.length} 人</p></div>${copy}</div>`;
-    if (!filled.length) return `<div class="stat">${head('')}<p class="meta">還沒有人回答。</p></div>`;
+    const head = (copy) => `<div class="stat-head"><div><h3>${esc(q)}</h3><p class="meta">${tf('answeredMeta', {n:filled.length, total:list.length})}</p></div>${copy}</div>`;
+    if (!filled.length) return `<div class="stat">${head('')}<p class="meta">${t('noAnswers')}</p></div>`;
 
     // 問人數的題目，而且回答都是數字：顯示合計
     if (isCountQuestion(q) && !(GUEST_RE.test(q) && !opts.length) && filled.every(x => num(x.v) !== null)) {
       const sum = filled.reduce((s, x) => s + num(x.v), 0);
-      return `<div class="stat">${head('')}<p class="sum"><b>${+sum.toFixed(2)}</b><span>合計</span></p></div>`;
+      return `<div class="stat">${head('')}<p class="sum"><b>${+sum.toFixed(2)}</b><span>${t('sum')}</span></p></div>`;
     }
     // 同行、家人、兒童這類題目：換算人數合計，並列出每個人帶了誰
     if (GUEST_RE.test(q) && !opts.length) {
       const sum = filled.reduce((s, x) => s + countPeople(x.v), 0);
-      return `<div class="stat">${head('')}<p class="sum"><b>${sum}</b><span>人，已加到最上面的總人數</span></p>
-        <ul class="who">${filled.map(x => `<li>${esc(x.name)}：${esc(x.v)}（${countPeople(x.v)} 人）</li>`).join('')}</ul></div>`;
+      return `<div class="stat">${head('')}<p class="sum"><b>${sum}</b><span>${t('addedToTotal')}</span></p>
+        <ul class="who">${filled.map(x => `<li>${esc(x.name)}：${esc(x.v)}（${countPeople(x.v)} ${t('people')}）</li>`).join('')}</ul></div>`;
     }
 
     // 其他題目：依答案分組，每組下面列出名字
@@ -1899,25 +2010,25 @@ function statsHtml(ev, list) {
       if (opts.length > 8) {
         const empty = sorted.filter(g => !g.names.length).length;
         sorted = sorted.filter(g => g.names.length);
-        if (empty) sorted.emptyNote = `其餘 ${empty} 個選項 0 人`;
+        if (empty) sorted.emptyNote = tf('remainingOptions', {n:empty});
       }
     } else {
       sorted = [...groups.values()].sort((a, b) => b.names.length - a.names.length || a.label.localeCompare(b.label, 'zh-Hant'));
     }
-    if (blank.length) { const note = sorted.emptyNote; sorted.push({ label: '未回答', names: blank.map(x => x.name), none: true }); sorted.emptyNote = note; }
+    if (blank.length) { const note = sorted.emptyNote; sorted.push({ label: t('unanswered'), names: blank.map(x => x.name), none: true }); sorted.emptyNote = note; }
     const top = Math.max(1, ...sorted.map(g => g.names.length));
 
     STAT_COPY[i] = `${ev.title}｜${q}\n` + sorted.filter(g => g.names.length).map(g => `【${g.label}】${g.names.length} 人\n${g.names.join('、')}`).join('\n');
     const blocks = sorted.map(g => `
       <section class="group-block ${g.none ? 'none' : ''}">
-        <div class="top"><span class="lbl">${esc(g.label)}</span><span class="cnt">${g.names.length} 人</span></div>
+        <div class="top"><span class="lbl">${esc(g.label)}</span><span class="cnt">${g.names.length} ${t('people')}</span></div>
         <div class="bar"><i style="width:${g.names.length / top * 100}%"></i></div>
         ${g.names.length ? `<ol class="names">${g.names.map(n => `<li>${esc(n)}</li>`).join('')}</ol>` : ''}
       </section>`).join('');
     const note = sorted.emptyNote ? `<p class="meta empty-note">${sorted.emptyNote}</p>` : '';
-    return `<div class="stat">${head(`<button class="btn plain small" data-statcopy="${i}">複製</button>`)}${blocks}${note}</div>`;
+    return `<div class="stat">${head(`<button class="btn plain small" data-statcopy="${i}">${t('copy')}</button>`)}${blocks}${note}</div>`;
   }).join('');
-  return `<div class="roll-head"><h2>統計</h2></div><div class="stats">${trend}${cards}</div>`;
+  return `<div class="roll-head"><h2>${t('statistics')}</h2></div><div class="stats">${trend}${cards}</div>`;
 }
 
 /** 名單上回答的顯示：「我可以預備：三杯雞｜同行人數：3」 */
@@ -1937,23 +2048,24 @@ function renderEdit(id) {
     theme: ev.theme || 'classic',
     remind: ev.remind || [],
     kind: ev.plan ? 'meeting' : 'simple', plan: ev.plan ? planForEdit(ev.plan) : null,
+    claimList: !!ev.claimList,
   };
   view(`
-    <div class="subbar"><button class="back" id="back">‹ 取消</button><h1>編輯活動</h1><span></span></div>
+    <div class="subbar"><button class="back" id="back">‹ ${t('extra17')}</button><h1>${t('editEvent')}</h1><span></span></div>
     ${eventForm(editDraft)}
-    <div class="dock"><div class="inner"><button class="btn ink" id="save">儲存變更</button></div></div>`);
+    <div class="dock"><div class="inner"><button class="btn ink" id="save">${t('saveChanges')}</button></div></div>`);
   bindEventForm(editDraft);
   $('back').onclick = () => go({ view: 'detail', id });
   $('save').onclick = async () => {
     if (!editDraft.title.trim()) { toast('請先填活動名稱'); return; }
     if (questionProblem(editDraft)) { toast(questionProblem(editDraft)); return; }
-    const b = $('save'); b.disabled = true; b.textContent = '儲存中';
+    const b = $('save'); b.disabled = true; b.textContent = t('saving');
     try {
       await api('updateEvent', { eventId: id, event: toPayload(editDraft) });
       toast('已儲存變更。群組裡舊的圖卡不會變，需要的話再發送一次。');
       await refreshEvents();
       delete DETAIL_CACHE[id]; go({ view: 'detail', id });
-    } catch (e) { toast(e.message); b.disabled = false; b.textContent = '儲存變更'; }
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = t('saveChanges'); }
   };
 }
 
@@ -1970,15 +2082,15 @@ async function renderMembers() {
   const boundN = MEMBERS.filter(m => m.bound).length;
   panel.innerHTML = `
     <form class="add-member" id="add">
-      <h2>新增成員</h2>
+      <h2 data-i18n="addMember">${t('addMember')}</h2>
       <div class="row2">
-        <label class="field"><span>姓名</span><input id="m-name" autocomplete="off"></label>
-        <label class="field"><span>手機</span><input id="m-phone" type="tel" inputmode="numeric" placeholder="0912345678"></label>
+        <label class="field"><span data-i18n="name">${t('name')}</span><input id="m-name" autocomplete="off"></label>
+        <label class="field"><span data-i18n="phone">${t('phone')}</span><input id="m-phone" type="tel" inputmode="numeric" placeholder="0912345678"></label>
       </div>
-      <button class="btn ink" type="submit">加入名單</button>
+      <button class="btn ink" type="submit" data-i18n="addToList">${t('addToList')}</button>
     </form>
-    <p class="summary">共 ${MEMBERS.length} 人，${boundN} 人已綁定 LINE。第一次登記的人會自動加入名單。</p>
-    <input class="search" id="q" type="search" placeholder="搜尋姓名或手機" value="${esc(memberQuery)}">
+    <p class="summary">${t('memberSummary').replace('{total}', MEMBERS.length).replace('{bound}', boundN)}</p>
+    <input class="search" id="q" type="search" placeholder="${t('searchMembers')}" data-i18n-placeholder="searchMembers" value="${esc(memberQuery)}">
     <ul class="members" id="mlist"></ul>`;
 
   $('add').onsubmit = async e => {
@@ -1997,28 +2109,28 @@ function drawMembers() {
   const q = memberQuery.trim();
   const list = MEMBERS.filter(m => !q || m.name.includes(q) || m.phone.includes(q));
   const ul = $('mlist');
-  if (!list.length) { ul.innerHTML = `<li class="empty">${q ? '找不到符合的成員。' : '名單還是空的，先在上面加入成員。'}</li>`; return; }
+  if (!list.length) { ul.innerHTML = `<li class="empty">${q ? t('noMemberFound') : t('memberEmpty')}</li>`; return; }
   ul.innerHTML = list.map(m => `
     <li>
       <div class="line1"><span class="nm">${esc(m.name)}</span><span class="ph">${esc(m.phone)}</span></div>
       <div class="line2">
-        <span>${m.bound ? `<span class="bound">已綁定</span>${m.lineName ? `　LINE：${esc(m.lineName)}` : ''}` : '尚未綁定 LINE'}</span>
+        <span>${m.bound ? `<span class="bound">${t('bound')}</span>${m.lineName ? `　LINE：${esc(m.lineName)}` : ''}` : t('notBound')}</span>
         <span class="acts">
-          ${m.bound ? `<button data-unbind="${m.row}">解除綁定</button>` : ''}
-          <button class="danger" data-remove="${m.row}">移除</button>
+          ${m.bound ? `<button data-unbind="${m.row}">${t('unbind')}</button>` : ''}
+          <button class="danger" data-remove="${m.row}">${t('remove')}</button>
         </span>
       </div>
     </li>`).join('');
   const byRow = row => MEMBERS.find(m => m.row === +row);
-  ul.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => armThen(b, '確定解除？', async () => {
+  ul.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => armThen(b, t('polish31'), async () => {
     const m = byRow(b.dataset.unbind);
     MEMBERS = (await api('unbindMember', { row: m.row, name: m.name })).members;
-    toast(`已解除 ${m.name} 的綁定，他下次登記要重新填姓名和手機`); render();
+    toast(tf('memberUnlinked', {name:m.name})); render();
   }));
-  ul.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => armThen(b, '確定移除？', async () => {
+  ul.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => armThen(b, t('polish32'), async () => {
     const m = byRow(b.dataset.remove);
     MEMBERS = (await api('removeMember', { row: m.row, name: m.name })).members;
-    toast(`已把 ${m.name} 移出名單`); render();
+    toast(tf('memberRemoved', {name:m.name})); render();
   }));
 }
 
@@ -2039,7 +2151,7 @@ function armThen(btn, label, fn) {
    之後加功能時：新步驟標上 since: 新版本號，並把 TOUR_VERSION 加 1。
    看過舊版的人不會重看整套，而是跳出「新功能：○○　看介紹」，只介紹新加的步驟。 */
 const TOUR_KEY = 'signup.tour';
-const TOUR_VERSION = 11; // 11：每週聚會提醒開放給每個人　10：每週主日提醒　9：聚會流程與服事配搭　2：加入圖卡色調　3：我的個人資料　4：安裝到手機桌面　5：從過去的活動套用　6：批次刪除　7：已結束提醒與範本保留　8：活動前提醒
+const TOUR_VERSION = 12; // 12：認領表模式　11：每週聚會提醒開放給每個人　10：每週主日提醒　9：聚會流程與服事配搭　2：加入圖卡色調　3：我的個人資料　4：安裝到手機桌面　5：從過去的活動套用　6：批次刪除　7：已結束提醒與範本保留　8：活動前提醒
 const q1 = sel => document.querySelector(sel);
 const groupOf = sel => { const el = q1(sel); return el && (el.closest('.group') || el.closest('.field')); };
 const TOUR_STEPS = [
@@ -2060,7 +2172,9 @@ const TOUR_STEPS = [
   { since: 1, tab: 'new', target: () => groupOf('.img-pick'), title: '活動圖片',
     text: '按「上傳圖片」直接從手機選照片，會自動縮小後存好；也可以貼圖片網址。' },
   { since: 1, tab: 'new', target: () => q1('#q-chips') && q1('#q-chips').closest('.group'), title: '登記時要問的問題',
-    text: '點「所屬大區」「所屬會所」「我可以預備？」等常用問題；或按「新增問題」自己寫，每題可選自由填寫或下拉選單。回答會跟名字一起出現在接龍名單。' },
+    text: '點「所屬大區」「所屬會所」「我可以預備？」等常用問題；或按「新增問題」自己寫，每題可選自由填寫或下拉選單。最多 10 題。回答會跟名字一起出現在接龍名單。' },
+  { since: 12, tab: 'new', target: () => q1('#claim-list-row'), title: '認領表模式',
+    text: '若活動是認領時段，可打開「認領表模式」。填寫頁會在每個自由填寫題下面列出大家已填的名字，不會顯示電話。' },
   { since: 1, tab: 'new', target: () => q1('#send'), title: '發送到 LINE 群組',
     text: '填好後按這裡，從 LINE 的選單勾選群組或朋友，可以一次發給好幾個。' },
   { since: 1, tab: 'new', target: () => q1('[data-tab=sent]'), title: '已發布的活動',
@@ -2092,7 +2206,7 @@ function maybeStartTour() {
   if (seen >= TOUR_VERSION) return;
   markTour();
   const fresh = TOUR_STEPS.filter(s => s.since > seen && (!s.admin || ME.isAdmin));
-  if (fresh.length) notice(`新功能：${fresh.map(s => s.title).join('、')}`, '看介紹', () => startTour(fresh));
+  if (fresh.length) notice(tf('newFeatures', {features:fresh.map(s => lang === 'en' ? TOUR_EN[TOUR_STEPS.indexOf(s)][0] : s.title).join(', ')}), t('viewGuide'), () => startTour(fresh));
 }
 
 function notice(text, action, fn) {
@@ -2119,7 +2233,7 @@ function startTour(steps) {
     <div class="tour-bubble wait" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text">
       <div class="tour-head"><h2 id="tour-title"></h2><span class="tour-count"></span></div>
       <p id="tour-text"></p>
-      <div class="tour-btns"><button type="button" class="tour-skip">跳過</button><button type="button" class="tour-prev">上一步</button><button type="button" class="tour-next">下一步</button></div>
+      <div class="tour-btns"><button type="button" class="tour-skip">${t('tourSkip')}</button><button type="button" class="tour-prev">${t('tourPrevious')}</button><button type="button" class="tour-next">${t('tourNext')}</button></div>
     </div>`;
   document.body.append(el);
   TOUR = { el, steps, i: -1, from: TAB };
@@ -2157,11 +2271,11 @@ async function tourGo(i, dir) {
   }
   t.i = i; t.target = el;
   el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  t.el.querySelector('#tour-title').textContent = s.title;
-  t.el.querySelector('#tour-text').textContent = s.text;
+  t.el.querySelector('#tour-title').textContent = lang === 'en' ? TOUR_EN[TOUR_STEPS.indexOf(s)][0] : s.title;
+  t.el.querySelector('#tour-text').textContent = lang === 'en' ? TOUR_EN[TOUR_STEPS.indexOf(s)][1] : s.text;
   t.el.querySelector('.tour-count').textContent = `${i + 1} / ${t.steps.length}`;
   t.el.querySelector('.tour-prev').disabled = i === 0;
-  t.el.querySelector('.tour-next').textContent = i === t.steps.length - 1 ? '完成' : '下一步';
+  t.el.querySelector('.tour-next').textContent = I18N[lang][i === t.steps.length - 1 ? 'tourDone' : 'tourNext'];
   placeTour();
   bubble.classList.remove('wait'); // 文字都填好、位置對好才顯示
   await sleep(reducedMotion() ? 0 : 380); // 等捲動停下來再對準
@@ -2261,7 +2375,7 @@ function resolvePerson(p, person) {
   const r = (p.roles || []).find(x => x.name === person && isLeaf(x) && x.names.length);
   return r ? `${person}（${r.names.join('、')}）` : person;
 }
-const durText = f => { const a = toMin(f.start), b = toMin(f.end); return a != null && b != null && b > a ? `${b - a} 分鐘` : ''; };
+const durText = f => { const a = toMin(f.start), b = toMin(f.end); return a != null && b != null && b > a ? tf('minutes', {n: b - a}) : ''; };
 
 /* ---------- 從文字匯入：貼上 LINE 上現成的流程表／配搭表 ---------- */
 function splitParen(t) {
@@ -2350,16 +2464,16 @@ function parsePlanText(txt) {
 function planText(ev) {
   const p = ev.plan; if (!p) return '';
   let t = `${ev.date || ''} ${ev.title}\n`.trimStart();
-  if (ev.place) t += `地點：${placeInfo(ev.place).name}\n`;
-  t += '\n【聚會流程】\n';
+  if (ev.place) t += `${tr('place')}: ${placeInfo(ev.place).name}\n`;
+  t += `\n【${tr('meetingSchedule')}】\n`;
   p.flow.forEach(f => {
     const extra = [f.loc, f.person].filter(Boolean).join('，');
     t += `${f.start.replace(':', '')}${f.end ? '-' + f.end.replace(':', '') : ''} ${f.title}${extra ? `（${extra}）` : ''}\n`;
     f.subs.forEach(s => { t += `　${s.text}${s.person ? '：' + s.person : ''}\n`; });
   });
   if (p.roles.length) {
-    t += '\n【服事配搭】\n';
-    const line = (r, ind) => { let v = r.team || r.names.join('、'); const g = gapOf(r); if (g) v += (v ? '、' : '') + `（待補${g}位）`; return `${ind}${r.name}：${v}${r.note ? (v ? '；' : '') + r.note : ''}\n`; };
+    t += `\n【${tr('serviceCoordination')}】\n`;
+    const line = (r, ind) => { let v = r.team || r.names.join('、'); const g = gapOf(r); if (g) v += (v ? '、' : '') + ` (${tf('needPeople',{n:g})})`; return `${ind}${r.name}：${v}${r.note ? (v ? '；' : '') + r.note : ''}\n`; };
     p.roles.forEach(r => { if (isLeaf(r)) t += line(r, ''); else { t += `${r.name}${r.note ? '（' + r.note + '）' : ''}\n`; r.children.forEach(c => { t += line(c, '　'); }); } });
   }
   return t.trim();
@@ -2369,10 +2483,10 @@ function planText(ev) {
 let PLAN_CHAIN = true;
 const PLAN_OPEN = { flow: null, role: null };
 function kindPickHtml(d) {
-  return `<div class="group kind-pick"><h2>活動類型</h2>
-    <div class="seg" role="radiogroup" aria-label="活動類型">
-      <button type="button" role="radio" data-kind="simple" aria-checked="${d.kind !== 'meeting'}"><b>簡易登記</b><small>一張圖卡，大家按一下登記</small></button>
-      <button type="button" role="radio" data-kind="meeting" aria-checked="${d.kind === 'meeting'}"><b>聚會（流程＋配搭）</b><small>時間細流、地點、服事配搭</small></button>
+  return `<div class="group kind-pick"><h2 data-i18n="kind">活動類型</h2>
+    <div class="seg" role="radiogroup" aria-label="活動類型" data-i18n-aria-label="kind">
+      <button type="button" role="radio" data-kind="simple" aria-checked="${d.kind !== 'meeting'}"><b data-i18n="simple">簡易登記</b><small data-i18n="simpleHelp">一張圖卡，大家按一下登記</small></button>
+      <button type="button" role="radio" data-kind="meeting" aria-checked="${d.kind === 'meeting'}"><b data-i18n="meeting">聚會（流程＋配搭）</b><small data-i18n="meetingHelp">時間細流、地點、服事配搭</small></button>
     </div></div>`;
 }
 function syncKind(d) {
@@ -2388,54 +2502,54 @@ function flowItemHtml(p, f, i) {
   let gap = '';
   if (i > 0) {
     const pv = p.flow[i - 1], pe = toMin(pv.end || pv.start), cs = toMin(f.start);
-    if (pe != null && cs != null) gap = cs > pe ? `<div class="pl-gap">空檔 ${cs - pe} 分鐘</div>` : cs < pe ? `<div class="pl-gap warn">與上一段重疊 ${pe - cs} 分鐘</div>` : '';
+    if (pe != null && cs != null) gap = cs > pe ? `<div class="pl-gap">${tf('gapMinutes', {n:cs - pe})}</div>` : cs < pe ? `<div class="pl-gap warn">${tf('overlapMinutes', {n:pe - cs})}</div>` : '';
   }
   return `${gap}<div class="pl-item ${open ? 'open' : ''}">
     <button type="button" class="pl-row" data-pa="toggleFlow" data-id="${f.id}">
       <span class="pl-time"><b>${esc(f.start) || '--:--'}</b><small>${esc(f.end)}</small></span>
-      <span class="pl-main"><b>${esc(f.title) || '（未命名）'}</b>
+      <span class="pl-main"><b>${esc(f.title) || t('unnamed')}</b>
         <small>${[durText(f), f.loc && '@ ' + f.loc, f.person && resolvePerson(p, f.person)].filter(Boolean).map(esc).join('　')}</small>
         ${f.subs.length ? `<span class="pl-subs">${f.subs.map(s => `<span>${esc(s.text)}${s.person ? '：<b>' + esc(s.person) + '</b>' : ''}</span>`).join('')}</span>` : ''}
-      </span><span class="pl-more">${open ? '收合' : '編輯'}</span>
+      </span><span class="pl-more">${open ? t('collapse') : t('edit')}</span>
     </button>
     ${open ? `<div class="pl-edit">
-      <div class="row2"><label class="field"><span>開始</span><input type="time" data-pf="start" data-i="${i}" value="${esc(f.start)}"></label>
-      <label class="field"><span>結束</span><input type="time" data-pf="end" data-i="${i}" value="${esc(f.end)}"></label></div>
-      <label class="field"><span>項目</span><input data-pf="title" data-i="${i}" value="${esc(f.title)}" maxlength="60"></label>
-      <div class="row2"><label class="field"><span>地點 <small>不同於主會場才填</small></span><input data-pf="loc" data-i="${i}" value="${esc(f.loc)}" placeholder="例：201室" maxlength="30"></label>
-      <label class="field"><span>負責／分享</span><input data-pf="person" data-i="${i}" value="${esc(f.person)}" placeholder="可填「總管」等服事項目" maxlength="80"></label></div>
-      <div class="field"><span>細項 <small>分段、輪流、時間分配</small></span>
-        ${f.subs.map((s, k) => `<div class="pl-sub"><input data-ps="text" data-i="${i}" data-k="${k}" value="${esc(s.text)}" placeholder="例：引言6分鐘" maxlength="60"><input data-ps="person" data-i="${i}" data-k="${k}" value="${esc(s.person)}" placeholder="負責人" maxlength="80"><button type="button" class="pl-x" data-pa="rmSub" data-i="${i}" data-k="${k}" aria-label="刪除細項">×</button></div>`).join('')}
+      <div class="row2"><label class="field"><span>${t('startShort')}</span><input type="time" data-pf="start" data-i="${i}" value="${esc(f.start)}"></label>
+      <label class="field"><span>${t('endShort')}</span><input type="time" data-pf="end" data-i="${i}" value="${esc(f.end)}"></label></div>
+      <label class="field"><span>${t('item')}</span><input data-pf="title" data-i="${i}" value="${esc(f.title)}" maxlength="60"></label>
+      <div class="row2"><label class="field"><span>${t('location')} <small>${t('differentVenue')}</small></span><input data-pf="loc" data-i="${i}" value="${esc(f.loc)}" placeholder="${t('locationExample')}" maxlength="30"></label>
+      <label class="field"><span>${t('responsible')}</span><input data-pf="person" data-i="${i}" value="${esc(f.person)}" placeholder="${t('personExample')}" maxlength="80"></label></div>
+      <div class="field"><span>${t('details')} <small>${t('detailsHelp')}</small></span>
+        ${f.subs.map((s, k) => `<div class="pl-sub"><input data-ps="text" data-i="${i}" data-k="${k}" value="${esc(s.text)}" placeholder="${t('subExample')}" maxlength="60"><input data-ps="person" data-i="${i}" data-k="${k}" value="${esc(s.person)}" placeholder="${t('personInCharge')}" maxlength="80"><button type="button" class="pl-x" data-pa="rmSub" data-i="${i}" data-k="${k}" aria-label="${t('deleteSub')}">×</button></div>`).join('')}
       </div>
-      <div class="pl-acts"><button type="button" class="btn plain small" data-pa="addSub" data-i="${i}">＋細項</button><button type="button" class="btn plain small" data-pa="mvFlow" data-i="${i}" data-d="-1">上移</button><button type="button" class="btn plain small" data-pa="mvFlow" data-i="${i}" data-d="1">下移</button><button type="button" class="btn plain small danger" data-pa="rmFlow" data-i="${i}">刪除這段</button></div>
+      <div class="pl-acts"><button type="button" class="btn plain small" data-pa="addSub" data-i="${i}">${t('addSub')}</button><button type="button" class="btn plain small" data-pa="mvFlow" data-i="${i}" data-d="-1">${t('moveUp')}</button><button type="button" class="btn plain small" data-pa="mvFlow" data-i="${i}" data-d="1">${t('moveDown')}</button><button type="button" class="btn plain small danger" data-pa="rmFlow" data-i="${i}">${t('deleteSegment')}</button></div>
     </div>` : ''}
   </div>`;
 }
 function roleChips(r, path, editable) {
-  let h = r.names.map((n, k) => `<span class="pl-chip">${esc(n)}${editable ? `<button type="button" data-pa="rmName" data-p="${path}" data-k="${k}" aria-label="移除${esc(n)}">×</button>` : ''}</span>`).join('');
+  let h = r.names.map((n, k) => `<span class="pl-chip">${esc(n)}${editable ? `<button type="button" data-pa="rmName" data-p="${path}" data-k="${k}" aria-label="${esc(tf('removePerson', {name:n}))}">×</button>` : ''}</span>`).join('');
   if (r.team) h += `<span class="pl-chip team">${esc(r.team)}</span>`;
-  for (let i = 0; i < gapOf(r); i++) h += `<span class="pl-chip empty">待補</span>`;
+  for (let i = 0; i < gapOf(r); i++) h += `<span class="pl-chip empty">${t('unfilled')}</span>`;
   return h;
 }
 function roleBadge(r) {
-  if (isLeaf(r) && r.team) return `<span class="pl-badge">團體負責</span>`;
+  if (isLeaf(r) && r.team) return `<span class="pl-badge">${t('groupResponsible')}</span>`;
   const need = needOf(r), g = gapOf(r);
-  return need ? (g ? `<span class="pl-badge gap">缺 ${g}／${need}</span>` : `<span class="pl-badge ok">${need} 位 ✓</span>`) : '';
+  return need ? (g ? `<span class="pl-badge gap">${tf('gapCount', {gap:g, need})}</span>` : `<span class="pl-badge ok">${tf('filledCount', {n:need})}</span>`) : '';
 }
 function roleItemHtml(r, path, depth) {
   const open = PLAN_OPEN.role === r.id, leaf = isLeaf(r);
   return `<div class="pl-role ${open ? 'open' : ''}">
-    <button type="button" class="pl-rhead" data-pa="toggleRole" data-id="${r.id}"><b>${esc(r.name) || '（未命名）'}</b>${r.claim && gapOf(r) ? '<span class="pl-badge claim">開放認領</span>' : ''}${roleBadge(r)}</button>
+    <button type="button" class="pl-rhead" data-pa="toggleRole" data-id="${r.id}"><b>${esc(r.name) || t('unnamed')}</b>${r.claim && gapOf(r) ? `<span class="pl-badge claim">${t('claimOpen')}</span>` : ''}${roleBadge(r)}</button>
     ${leaf && (r.names.length || r.team || gapOf(r)) ? `<div class="pl-chips">${roleChips(r, path, open)}</div>` : ''}
     ${r.note ? `<div class="pl-note">${esc(r.note)}</div>` : ''}
     ${open ? `<div class="pl-edit">
-      <div class="row2"><label class="field"><span>項目名稱</span><input data-pr="name" data-p="${path}" value="${esc(r.name)}" maxlength="40"></label>
-      ${leaf ? `<label class="field"><span>需要人數</span><input type="number" inputmode="numeric" min="0" max="99" data-pr="count" data-p="${path}" value="${r.count || 0}"></label>` : '<span></span>'}</div>
-      ${leaf ? `<div class="field"><span>加人 <small>可一次貼多位，用頓號分隔</small></span><div class="pl-add"><input id="an-${r.id}" data-enter="${path}" placeholder="輸入姓名" maxlength="60"><button type="button" class="btn ink small" data-pa="addName" data-p="${path}">加入</button></div></div>
-      <label class="field"><span>或由團體負責 <small>例：7大區；留空＝個人負責</small></span><input data-pr="team" data-p="${path}" value="${esc(r.team)}" maxlength="30"></label>` : ''}
-      <label class="field"><span>說明</span><input data-pr="note" data-p="${path}" value="${esc(r.note)}" maxlength="200" placeholder="例：請有參加禱告聚會的弟兄姊妹幫忙"></label>
-      ${leaf ? `<label class="pl-switch"><input type="checkbox" data-pr="claim" data-p="${path}" ${r.claim ? 'checked' : ''}><i></i>缺額開放大家在 LINE 上認領</label>` : ''}
-      <div class="pl-acts">${depth === 0 ? `<button type="button" class="btn plain small" data-pa="addKid" data-p="${path}">＋分組（如各小區）</button>` : ''}<button type="button" class="btn plain small" data-pa="mvRole" data-p="${path}" data-d="-1">上移</button><button type="button" class="btn plain small" data-pa="mvRole" data-p="${path}" data-d="1">下移</button><button type="button" class="btn plain small danger" data-pa="rmRole" data-p="${path}">刪除</button></div>
+      <div class="row2"><label class="field"><span>${t('itemName')}</span><input data-pr="name" data-p="${path}" value="${esc(r.name)}" maxlength="40"></label>
+      ${leaf ? `<label class="field"><span>${t('peopleNeeded')}</span><input type="number" inputmode="numeric" min="0" max="99" data-pr="count" data-p="${path}" value="${r.count || 0}"></label>` : '<span></span>'}</div>
+      ${leaf ? `<div class="field"><span>${t('addPeople')} <small>${t('pastePeople')}</small></span><div class="pl-add"><input id="an-${r.id}" data-enter="${path}" placeholder="${t('enterPerson')}" maxlength="60"><button type="button" class="btn ink small" data-pa="addName" data-p="${path}">${t('add')}</button></div></div>
+      <label class="field"><span>${t('teamResponsible')} <small>${t('teamHelp')}</small></span><input data-pr="team" data-p="${path}" value="${esc(r.team)}" maxlength="30"></label>` : ''}
+      <label class="field"><span>${t('description')}</span><input data-pr="note" data-p="${path}" value="${esc(r.note)}" maxlength="200" placeholder="${t('noteExample')}"></label>
+      ${leaf ? `<label class="pl-switch"><input type="checkbox" data-pr="claim" data-p="${path}" ${r.claim ? 'checked' : ''}><i></i>${t('claimVacancies')}</label>` : ''}
+      <div class="pl-acts">${depth === 0 ? `<button type="button" class="btn plain small" data-pa="addKid" data-p="${path}">${t('addGroup')}</button>` : ''}<button type="button" class="btn plain small" data-pa="mvRole" data-p="${path}" data-d="-1">${t('moveUp')}</button><button type="button" class="btn plain small" data-pa="mvRole" data-p="${path}" data-d="1">${t('moveDown')}</button><button type="button" class="btn plain small danger" data-pa="rmRole" data-p="${path}">${t('delete')}</button></div>
     </div>` : ''}
     ${leaf ? '' : `<div class="pl-kids">${r.children.map((c, j) => roleItemHtml(c, path + '.' + j, 1)).join('')}</div>`}
   </div>`;
@@ -2444,29 +2558,29 @@ function multiHtml(p) {
   const cm = canonMap(p), idx = {};
   planLeaves(p).forEach(x => x.r.names.forEach(n => { const c = cm[n] || n; (idx[c] = idx[c] || []).push(x.label); }));
   const multi = Object.entries(idx).filter(([, a]) => a.length > 1).sort((a, b) => b[1].length - a[1].length);
-  return multi.length ? multi.map(([n, a]) => `<div><b>${esc(n)}</b>：${a.map(esc).join('、')}</div>`).join('') : '<div class="help">沒有人同時負責兩項以上</div>';
+  return multi.length ? multi.map(([n, a]) => `<div><b>${esc(n)}</b>：${a.map(esc).join('、')}</div>`).join('') : `<div class="help">${t('noMultipleRoles')}</div>`;
 }
 function drawPlanEditor(d) {
   const p = d.plan, box = $('plan-box'), y = window.scrollY;
   const gap = planGap(p);
   box.innerHTML = `
-    <div class="group pl-import"><details ${p.flow.length || p.roles.length ? '' : 'open'}><summary>從文字匯入 <small>貼上 LINE 上現成的流程表、配搭表</small></summary>
-      <div class="help" style="margin:6px 0 8px">時間開頭的行（如 0910-0930 會前禱告）會變成流程；「…服事配搭」標題之後的「項目：名字」會變成服事項目。匯入後可以逐項修改。</div>
-      <textarea id="pl-imp" rows="7" placeholder="2026/11/1七會所集中主日聚會流程&#10;0910-0930 會前禱告（201室）&#10;0930-1010 擘餅聚會&#10;…&#10;七會所集中主日擘餅聚會服事配搭&#10;總管：賴泳在、何旭展&#10;…"></textarea>
-      <button type="button" class="btn plain small" data-pa="import" style="margin-top:8px">解析並帶入</button></details></div>
-    <div class="group"><h2>聚會流程 <small class="pl-sum">${p.flow.length} 段</small></h2>
-      ${p.flow.length ? `<label class="pl-switch small"><input type="checkbox" id="pl-chain" ${PLAN_CHAIN ? 'checked' : ''}><i></i>改時間時，後面段落一起順延</label>` : ''}
+    <div class="group pl-import"><details ${p.flow.length || p.roles.length ? '' : 'open'}><summary>${t('importText')} <small>${t('importHelp')}</small></summary>
+      <div class="help" style="margin:6px 0 8px">${t('importInstructions')}</div>
+      <textarea id="pl-imp" rows="7" placeholder="${esc(t('importExample'))}"></textarea>
+      <button type="button" class="btn plain small" data-pa="import" style="margin-top:8px">${t('parseImport')}</button></details></div>
+    <div class="group"><h2>${t('meetingSchedule')} <small class="pl-sum">${tf('segments', {n: p.flow.length})}</small></h2>
+      ${p.flow.length ? `<label class="pl-switch small"><input type="checkbox" id="pl-chain" ${PLAN_CHAIN ? 'checked' : ''}><i></i>${t('shiftLater')}</label>` : ''}
       ${p.flow.map((f, i) => flowItemHtml(p, f, i)).join('')}
-      <button type="button" class="pl-addbtn" data-pa="addFlow">＋ 新增流程段落</button>
+      <button type="button" class="pl-addbtn" data-pa="addFlow">${t('addSegment')}</button>
     </div>
-    <div class="group"><h2>服事配搭 <small class="pl-sum">${planLeaves(p).length} 項${gap ? `・<b class="pl-red">待補 ${gap} 位</b>` : ''}</small></h2>
+    <div class="group"><h2>${t('serviceCoordination')} <small class="pl-sum">${tf('items', {n: planLeaves(p).length})}${gap ? `・<b class="pl-red">${tf('needPeople', {n: gap})}</b>` : ''}</small></h2>
       ${p.roles.map((r, i) => roleItemHtml(r, String(i), 0)).join('')}
-      <button type="button" class="pl-addbtn" data-pa="addRole">＋ 新增服事項目</button>
-      ${planLeaves(p).length ? `<div class="pl-multi"><b>一人多項</b> <small>確認時間不衝突</small>${multiHtml(p)}</div>` : ''}
+      <button type="button" class="pl-addbtn" data-pa="addRole">${t('addService')}</button>
+      ${planLeaves(p).length ? `<div class="pl-multi"><b>${t('multipleRoles')}</b> <small>${t('checkConflicts')}</small>${multiHtml(p)}</div>` : ''}
     </div>
-    <div class="group"><h2>登記</h2>
-      <label class="pl-switch"><input type="checkbox" id="pl-signup" ${p.signup ? 'checked' : ''}><i></i>同時開放登記（例如愛筵統計人數）</label>
-      <div class="help">打開後，圖卡上多一個登記按鈕，用法和簡易登記一樣（名額、截止、登記問題、接龍）。</div>
+    <div class="group"><h2>${t('signup')}</h2>
+      <label class="pl-switch"><input type="checkbox" id="pl-signup" ${p.signup ? 'checked' : ''}><i></i>${t('enableSignup')}</label>
+      <div class="help">${t('enableSignupHelp')}</div>
     </div>`;
   window.scrollTo(0, y);
   preview(d);
@@ -2521,7 +2635,7 @@ function bindPlanEditor(d) {
           const last = r.flow[r.flow.length - 1]; setK('end', `${r.date}T${last.end || last.start}`);
           if (typeof drawRemind === 'function' && $('r-help')) drawRemind(d);
         }
-        toast(`解析完成：流程 ${r.flow.length} 段、服事 ${planLeaves(p).length} 項`);
+        toast(tf('parsedPlan', {flow:r.flow.length, roles:planLeaves(p).length}));
         break;
       }
       default: return;
@@ -2545,7 +2659,7 @@ function bindPlanEditor(d) {
       const delta = old ? toMin(nv) - toMin(old) : 0;
       f[k] = nv;
       if (k === 'start' && f.end && old) f.end = fromMin(toMin(f.end) + delta);
-      if (PLAN_CHAIN && delta && i < p.flow.length - 1) { shiftAfter(i, delta); toast(`後面 ${p.flow.length - i - 1} 段已${delta > 0 ? '延後' : '提前'} ${Math.abs(delta)} 分鐘`); }
+      if (PLAN_CHAIN && delta && i < p.flow.length - 1) { shiftAfter(i, delta); toast(tf(delta > 0 ? 'shiftedLater' : 'shiftedEarlier', {n:p.flow.length-i-1, minutes:Math.abs(delta)})); }
       return redraw();
     }
     if (el.dataset.pr === 'count') { getRole(el.dataset.p).count = Math.max(0, Math.min(99, +el.value || 0)); return redraw(); }
@@ -2558,9 +2672,9 @@ function bindPlanEditor(d) {
 function planStubHtml(d) {
   const p = d.plan, rows = p.flow.slice(0, 8);
   return `<div class="pl-pv">
-    ${rows.length ? `<ul>${rows.map(f => `<li><b>${esc(f.start)}</b><span>${esc(f.title)}</span></li>`).join('')}</ul>${p.flow.length > rows.length ? `<div class="help">…共 ${p.flow.length} 段</div>` : ''}` : '<div class="help">還沒有流程</div>'}
-    <span class="fake-btn">查看流程與配搭</span>
-    ${p.signup ? `<span class="fake-btn alt">${esc((d.button || '').trim() || '我要登記')}</span>` : ''}
+    ${rows.length ? `<ul>${rows.map(f => `<li><b>${esc(f.start)}</b><span>${esc(f.title)}</span></li>`).join('')}</ul>${p.flow.length > rows.length ? `<div class="help">${tf('segments', {n:p.flow.length})}</div>` : ''}` : `<div class="help">${t('noSchedule')}</div>`}
+    <span class="fake-btn">${t('viewSchedule')}</span>
+    ${p.signup ? `<span class="fake-btn alt">${esc((d.button || '').trim() || t('signupNow'))}</span>` : ''}
   </div>`;
 }
 
@@ -2572,37 +2686,38 @@ function planViewHtml(ev, me, claimable) {
     ${f.subs.length ? `<span class="pl-subs">${f.subs.map(s => `<span>${esc(s.text)}${s.person ? '：<b>' + esc(s.person) + '</b>' : ''}</span>`).join('')}</span>` : ''}</span></li>`).join('');
   const role = (r, kid) => {
     const g = gapOf(r), mine = me && r.names.some(n => sameName(n, me));
-    const chips = r.names.map(n => `<span class="pl-chip ${sameName(n, me) ? 'me' : ''}">${esc(n)}</span>`).join('') + (r.team ? `<span class="pl-chip team">${esc(r.team)}</span>` : '') + Array.from({ length: g }, () => '<span class="pl-chip empty">待補</span>').join('');
-    const claim = claimable && r.claim && g && !mine ? `<button type="button" class="btn send small pl-claim" data-claim="${esc(r.id)}">我來補位</button>` : '';
+    const chips = r.names.map(n => `<span class="pl-chip ${sameName(n, me) ? 'me' : ''}">${esc(n)}</span>`).join('') + (r.team ? `<span class="pl-chip team">${esc(r.team)}</span>` : '') + Array.from({ length: g }, () => `<span class="pl-chip empty">${t('unfilled')}</span>`).join('');
+    const claim = claimable && r.claim && g && !mine ? `<button type="button" class="btn send small pl-claim" data-claim="${esc(r.id)}">${t('claimPlace')}</button>` : '';
     return `<div class="pl-vrole ${kid ? 'kid' : ''} ${mine ? 'mine' : ''}"><div class="pl-vname">${esc(r.name)}</div><div class="pl-vval">${chips || '<span class="help">—</span>'}${r.note ? `<div class="pl-note">${esc(r.note)}</div>` : ''}${claim}</div></div>`;
   };
   const roles = p.roles.map(r => isLeaf(r) ? role(r) : `<div class="pl-vgroup"><b>${esc(r.name)}</b>${r.note ? ` <small>${esc(r.note)}</small>` : ''}</div>${r.children.map(c => role(c, true)).join('')}`).join('');
-  return `${p.flow.length ? `<div class="group pl-view"><h2>聚會流程</h2><ol class="pl-vflow">${flow}</ol></div>` : ''}
-    ${p.roles.length ? `<div class="group pl-view"><h2>服事配搭${planGap(p) ? ` <small class="pl-red">待補 ${planGap(p)} 位</small>` : ''}</h2>${roles}</div>` : ''}`;
+  return `${p.flow.length ? `<div class="group pl-view"><h2>${t('meetingSchedule')}</h2><ol class="pl-vflow">${flow}</ol></div>` : ''}
+    ${p.roles.length ? `<div class="group pl-view"><h2>${t('serviceCoordination')}${planGap(p) ? ` <small class="pl-red">${tf('needPeople', {n:planGap(p)})}</small>` : ''}</h2>${roles}</div>` : ''}`;
 }
 async function planFlow(id) {
   view(loading());
   drawPlanPage(await api('plan', { eventId: id }));
 }
 function drawPlanPage(r) {
+  languageRedraw = () => drawPlanPage(r);
   const ev = r.event, me = r.myName || '';
   if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
   if (!ev.plan) { location.replace(liffUrl(ev.id)); return; }
   document.title = ev.title;
   const duties = dutiesOf(ev.plan, me);
   view(`<section class="solo">
-    ${ticket(ev, ev.plan.signup ? `<div class="stub"><span class="notch"></span><a class="fake-btn" style="text-decoration:none" href="${esc(DEMO ? '?demo=member' : liffUrl(ev.id))}">${esc(ev.button || '我要登記')}</a></div>` : '')}
-    <div class="pl-mine ${duties.length ? '' : 'none'}"><b>${esc(me || '我')} 這次的服事</b>${duties.length ? `<ul>${duties.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p>這次沒有排到你的服事。</p>'}</div>
+    ${ticket(ev, ev.plan.signup ? `<div class="stub"><span class="notch"></span><a class="fake-btn" style="text-decoration:none" href="${esc(DEMO ? '?demo=member' : liffUrl(ev.id))}">${esc(ev.button || t('signupNow'))}</a></div>` : '')}
+    <div class="pl-mine ${duties.length ? '' : 'none'}"><b>${tf('myService', {name:esc(me || t('me'))})}</b>${duties.length ? `<ul>${duties.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${t('noService')}</p>`}</div>
     ${planViewHtml(ev, me, true)}
-    <div class="btn-row"><button class="btn plain" id="pl-copy">複製文字</button><button class="btn plain" id="fwd">轉傳給其他群組</button></div>
-    ${!DEMO && liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
+    <div class="btn-row"><button class="btn plain" id="pl-copy">${t('copyText')}</button><button class="btn plain" id="fwd">${t('forwardGroups')}</button></div>
+    ${!DEMO && liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
     ${myDataLink()}
   </section>`);
   $('pl-copy').onclick = () => copyText(planText(ev), '已複製流程與配搭');
   $('fwd').onclick = () => shareWithSheet(ev, { member: true });
   document.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = `以「${me}」認領？再按一次`; setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '我來補位'; } }, 4000); return; }
-    b.disabled = true; b.textContent = '認領中';
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = tf('confirmClaim', {name:me}); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = t('claimPlace'); } }, 4000); return; }
+    b.disabled = true; b.textContent = t('claiming');
     try {
       const res = await api('claimRole', { eventId: ev.id, roleId: b.dataset.claim });
       toast(res.status === 'already' ? '你已經在這個項目裡了' : '已認領，謝謝你！');
@@ -2610,19 +2725,20 @@ function drawPlanPage(r) {
       // 認領成功就把最新的流程配搭圖卡再傳到群組
       if (res.status !== 'already' && res.event) {
         const msg = buildMeetingFlex(res.event);
-        msg.altText = `🙋 ${me} 補位了｜${res.event.title} 最新配搭`.slice(0, 400);
+        msg.altText = tf('serviceClaimedCard', {name:me, event:res.event.title}).slice(0, 400);
         if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.btn-row'));
       }
     }
-    catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '我來補位'; }
+    catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('claimPlace'); }
   });
 }
 
 /* ---------- 群組裡的聚會圖卡：流程＋服事配搭兩張 ---------- */
+const tr = key => t(key);
 function buildMeetingFlex(ev) {
   const t = themeOf(ev), p = ev.plan;
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
   const flowRows = p.flow.slice(0, 25).map(f => ({ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'text', text: f.start || ' ', size: 'sm', weight: 'bold', color: t.btn, flex: 0 },
@@ -2630,18 +2746,18 @@ function buildMeetingFlex(ev) {
       { type: 'text', text: f.title || ' ', size: 'sm', color: t.ink, wrap: true },
       ...((f.loc || f.person) ? [{ type: 'text', text: [f.loc, resolvePerson(p, f.person)].filter(Boolean).join('・').slice(0, 80), size: 'xs', color: t.muted, wrap: true }] : []) ] } ] }));
   const linkBtn = (label, uri, primary) => ({ type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? t.btn : undefined, height: 'sm', action: { type: 'uri', label, uri } });
-  const fwd = { type: 'button', style: 'link', height: 'sm', color: t.muted, action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) } };
+  const fwd = { type: 'button', style: 'link', height: 'sm', color: t.muted, action: { type: 'uri', label: tr('cardShare'), uri: shareUrl(ev.id) } };
   const flowBubble = {
     type: 'bubble', size: 'mega',
     styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
-      { type: 'text', text: '聚會流程', size: 'xs', color: t.btn, weight: 'bold' },
+      { type: 'text', text: tr('meetingSchedule'), size: 'xs', color: t.btn, weight: 'bold' },
       { type: 'text', text: ev.title, weight: 'bold', size: 'xl', wrap: true, color: t.ink, margin: 'sm' },
       ...(meta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: meta }] : []),
       ...(flowRows.length ? [{ type: 'separator', margin: 'lg', color: t.line }, { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: flowRows }] : []),
-      ...(p.flow.length > 25 ? [{ type: 'text', text: `…共 ${p.flow.length} 段`, size: 'xs', color: t.muted, margin: 'md' }] : []) ] },
+      ...(p.flow.length > 25 ? [{ type: 'text', text: `${tf('segments', {n:p.flow.length})}`, size: 'xs', color: t.muted, margin: 'md' }] : []) ] },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px', contents: [
-      ...(p.signup ? [linkBtn(String(ev.button || '我要登記').slice(0, 20), liffUrl(ev.id), true), linkBtn('查看流程與配搭', planUrl(ev.id))] : [linkBtn('查看流程與配搭', planUrl(ev.id), true)]), fwd ] },
+      ...(p.signup ? [linkBtn(String(ev.button || tr('signupNow')).slice(0, 20), liffUrl(ev.id), true), linkBtn(tr('viewSchedule'), planUrl(ev.id))] : [linkBtn(tr('viewSchedule'), planUrl(ev.id), true)]), fwd ] },
   };
   const bubbles = [flowBubble];
   if (p.roles.length) {
@@ -2650,7 +2766,7 @@ function buildMeetingFlex(ev) {
       const v = r.team || r.names.join('、') || r.note || '—', g = gapOf(r);
       return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
         { type: 'text', text: (kid ? '　' : '') + label, size: 'xs', color: t.muted, flex: 2, wrap: true },
-        { type: 'text', text: v.slice(0, 80) + (g ? `（待補${g}）` : ''), size: 'xs', color: g ? '#B03A2E' : t.ink, flex: 3, wrap: true } ] };
+        { type: 'text', text: v.slice(0, 80) + (g ? ` (${tf('needPeople', {n:g})})` : ''), size: 'xs', color: g ? '#B03A2E' : t.ink, flex: 3, wrap: true } ] };
     };
     const rows = [];
     p.roles.forEach(r => {
@@ -2662,17 +2778,17 @@ function buildMeetingFlex(ev) {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
       body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
-        { type: 'text', text: '服事配搭', size: 'xs', color: t.btn, weight: 'bold' },
+        { type: 'text', text: tr('serviceCoordination'), size: 'xs', color: t.btn, weight: 'bold' },
         { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink, margin: 'sm' },
-        { type: 'text', text: `${planLeaves(p).length} 項${gap ? `・待補 ${gap} 位` : '・已排滿'}`, size: 'sm', color: gap ? '#B03A2E' : t.muted, margin: 'sm' },
+        { type: 'text', text: tf('cardServiceCount', {n:planLeaves(p).length, status:gap ? tf('needPeople',{n:gap}) : tr('serviceFilled')}), size: 'sm', color: gap ? '#B03A2E' : t.muted, margin: 'sm' },
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'sm', contents: rows.slice(0, 70) } ] },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px', contents: [
-        linkBtn(claimOpen ? '我來補位' : '查看我的服事', planUrl(ev.id), true) ] },
+        linkBtn(claimOpen ? tr('polish35') : tr('cardMyService'), planUrl(ev.id), true) ] },
     });
   }
   const contents = bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles };
-  return { type: 'flex', altText: `【聚會流程】${ev.title}`.slice(0, 400), contents };
+  return { type: 'flex', altText: `${tr('meetingSchedule')}: ${ev.title}`.slice(0, 400), contents };
 }
 
 /* ================= 每週聚會提醒（每個人都能設定） =================
@@ -2682,16 +2798,16 @@ function addWeeklyEntry() {
   if (SELECTING || !$('panel')) return;
   const n = WEEKLY_LIST ? WEEKLY_LIST.length : 0;
   $('panel').insertAdjacentHTML('afterbegin', `<button class="weekly-entry" id="weekly-entry"><span class="ico" aria-hidden="true">📅</span>
-    <span><b>每週聚會提醒</b><small>${n ? `已設定 ${n} 份聚會安排表・${WEEKLY_LIST.map(whenText).filter((x, i, a) => a.indexOf(x) === i).join('、')}提醒你` : '貼上聚會安排試算表，自動整理接下來的內容和人位'}</small></span><span class="go" aria-hidden="true">›</span></button>`);
+    <span><b>${t('weeklyReminders')}</b><small>${n ? tf('weeklyConfigured', {n, when: WEEKLY_LIST.map(whenText).filter((x, i, a) => a.indexOf(x) === i).join(', ')}) : t('weeklyEntryHelp')}</small></span><span class="go" aria-hidden="true">›</span></button>`);
   $('weekly-entry').onclick = () => go({ view: 'weekly' });
 }
 
 const wkName = v => /區$/.test(v) ? `<span class="area">${esc(v)}</span>` : `<b class="nm">${esc(v)}</b>`;
 const wkPeople = i => i.people.length ? i.people.map(wkName).join(' ')
-  : i.labeled.filter(l => l.value || l.gap).map(l => `<span class="lbl">${esc(l.label)}</span> ${l.value ? wkName(l.value) : '<span class="gap">待安排</span>'}`).join('<br>') || (i.gap ? '<span class="gap">待安排</span>' : '');
+  : i.labeled.filter(l => l.value || l.gap).map(l => `<span class="lbl">${esc(l.label)}</span> ${l.value ? wkName(l.value) : `<span class="gap">${t('extra38')}</span>`}`).join('<br>') || (i.gap ? `<span class="gap">${t('extra38')}</span>` : '');
 const wkDay = s => `${s.which ? s.which + '・' : ''}${s.label}`;
 function weeklyHtml(d) {
-  if (!d.sundays.length) return '<p class="muted">接下來沒有要提醒的日期（可能都設成 0 週，或試算表還沒排到）。</p>';
+  if (!d.sundays.length) return `<p class="muted">${t('extra39')}</p>`;
   return d.sundays.map(s => `<h2 class="wk-sun">${esc(wkDay(s))}</h2>` + s.meetings.map(m => `
     <section class="wk-meet"><h3>${esc(m.name)} <small>${esc(m.span)}</small></h3><ol>
       ${m.items.map(i => !i.time ? `<li class="hl"><span><b>${esc(i.content)}</b>　${wkPeople(i) || '—'}</span></li>`
@@ -2700,103 +2816,105 @@ function weeklyHtml(d) {
 }
 const WEEK_OPTS = [0, 1, 2, 3, 4];
 const DAY_NAMES = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
-const hourName = h => `${h < 6 ? '凌晨' : h < 12 ? '早上' : h === 12 ? '中午' : h < 18 ? '下午' : '晚上'} ${h <= 12 ? h : h - 12} 點`;
-const whenText = w => `每${DAY_NAMES[w.day || 2]}${hourName(w.hour ?? 8)}`;
-const whenPicker = w => `<div class="wk-when"><span>提醒時間</span>
-  <select id="wk-day">${DAY_NAMES.map((n, i) => i ? `<option value="${i}" ${i === (w.day || 2) ? 'selected' : ''}>每${n}</option>` : '').join('')}</select>
+const hourName = h => lang === 'en' ? `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}` : `${h < 6 ? '凌晨' : h < 12 ? '早上' : h === 12 ? '中午' : h < 18 ? '下午' : '晚上'} ${h <= 12 ? h : h - 12} 點`;
+const whenText = w => lang === 'en' ? `Every ${['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][w.day || 2]} at ${hourName(w.hour ?? 8)}` : `每${DAY_NAMES[w.day || 2]}${hourName(w.hour ?? 8)}`;
+const whenPicker = w => `<div class="wk-when"><span>${t('extra36')}</span>
+  <select id="wk-day">${DAY_NAMES.map((n, i) => i ? `<option value="${i}" ${i === (w.day || 2) ? 'selected' : ''}>${lang === 'en' ? ['','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][i] : '每' + n}</option>` : '').join('')}</select>
   <select id="wk-hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === (w.hour ?? 8) ? 'selected' : ''}>${hourName(h)}</option>`).join('')}</select></div>`;
-const weeksSelect = (gid, n) => `<select data-wk-gid="${esc(gid)}">${WEEK_OPTS.map(k => `<option value="${k}" ${k === Number(n) ? 'selected' : ''}>${k ? `接下來 ${k} 週` : '不提醒'}</option>`).join('')}</select>`;
+const weeksSelect = (gid, n) => `<select data-wk-gid="${esc(gid)}">${WEEK_OPTS.map(k => `<option value="${k}" ${k === Number(n) ? 'selected' : ''}>${k ? tf('nextWeeks', {n: k}) : t('extra37')}</option>`).join('')}</select>`;
 
 async function renderWeekly() {
   const id = ROUTE.id;
-  view(`<div class="subbar"><button class="back" id="back">‹ ${id ? '每週聚會提醒' : '已發布'}</button><h1>${id ? '聚會提醒' : '每週聚會提醒'}</h1><span></span></div><div id="wk">${loading()}</div>`);
+  view(`<div class="subbar"><button class="back" id="back">‹ ${id ? t('weeklyReminders') : t('published')}</button><h1>${id ? t('extra24') : t('weeklyReminders')}</h1><span></span></div><div id="wk">${loading()}</div>`);
   $('back').onclick = () => id ? go({ view: 'weekly' }) : (TAB = 'sent', go({ view: 'tabs' }));
   try { WEEKLY_LIST = (await api('weeklyList')).list; } catch (e) { $('wk').innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   if (ROUTE.view !== 'weekly' || ROUTE.id !== id) return;
   if (!id) return drawWeeklyList();
   const w = WEEKLY_LIST.find(x => x.id === id);
-  if (!w) { $('wk').innerHTML = '<p class="muted">找不到這個提醒，可能已經刪除。</p>'; return; }
+  if (!w) { $('wk').innerHTML = `<p class="muted">${t('extra25')}</p>`; return; }
   drawWeeklyOne(w);
 }
 
 function mailRowHtml() {
-  return `<p>提醒信會寄到 <b>${NOTIFY_EMAIL ? esc(NOTIFY_EMAIL) : '（還沒設定 Email，收不到提醒）'}</b>　<a href="#" id="wk-mail">${NOTIFY_EMAIL ? '修改' : '設定'}</a></p><div id="wk-mail-box"></div>`;
+  return `<p>${t('mailTo')} <b>${NOTIFY_EMAIL ? esc(NOTIFY_EMAIL) : t('extra13')}</b>　<a href="#" id="wk-mail">${NOTIFY_EMAIL ? t('extra14') : t('extra15')}</a></p><div id="wk-mail-box"></div>`;
 }
 function bindMailRow(redraw) {
   $('wk-mail').onclick = e => {
     e.preventDefault();
-    $('wk-mail-box').innerHTML = `<div class="row"><input id="wk-mail-in" type="email" inputmode="email" placeholder="you@gmail.com" value="${esc(NOTIFY_EMAIL)}"><button class="btn plain small" id="wk-mail-save">儲存</button></div>`;
+    $('wk-mail-box').innerHTML = `<div class="row"><input id="wk-mail-in" type="email" inputmode="email" placeholder="you@gmail.com" value="${esc(NOTIFY_EMAIL)}"><button class="btn plain small" id="wk-mail-save">${t('extra16')}</button></div>`;
     $('wk-mail-save').onclick = async () => {
-      try { NOTIFY_EMAIL = (await api('setNotifyEmail', { email: $('wk-mail-in').value.trim() })).notifyEmail; writeCache(); toast('已儲存'); redraw(); }
+      try { NOTIFY_EMAIL = (await api('setNotifyEmail', { email: $('wk-mail-in').value.trim() })).notifyEmail; writeCache(); toast(t('extra34')); redraw(); }
       catch (err) { toast(err.message); }
     };
   };
 }
 
 function drawWeeklyList(inspect) {
+  languageRedraw = () => { document.querySelector('.subbar h1').textContent = t('weeklyReminders'); document.querySelector('.subbar .back').textContent = '‹ ' + t('published'); drawWeeklyList(inspect); };
   const list = WEEKLY_LIST || [];
   $('wk').innerHTML = `
-    <p class="help" style="margin-top:0">貼上你的聚會安排 Google 試算表，系統會自動找出每個分頁（每種聚會）的日期、流程和人位。每種聚會可以選要提醒接下來幾週，提醒時間自己設定，時間到寄信提醒你，按一下就發到群組。</p>
+    <p class="help" style="margin-top:0">${t('extra12')}</p>
     <div class="wk-set">${mailRowHtml()}</div>
     ${list.map(w => `<button class="weekly-entry" data-wk-open="${esc(w.id)}"><span class="ico" aria-hidden="true">📗</span>
-      <span><b>${esc(w.sheetName)}</b><small>${whenText(w)}提醒・${w.lastSent ? `上次發送 ${esc(w.lastSent)}` : '還沒發送過'}</small></span><span class="go" aria-hidden="true">›</span></button>`).join('')}
+      <span><b>${esc(w.sheetName)}</b><small>${whenText(w)} · ${w.lastSent ? t('extra27') + esc(w.lastSent) : t('extra35')}</small></span><span class="go" aria-hidden="true">›</span></button>`).join('')}
     <div class="wk-set">
       ${inspect ? `<p><b>${esc(inspect.sheetName)}</b></p>
-        <p class="help" style="margin:0 0 8px">找到 ${inspect.tabs.length} 種聚會，選每一種要提醒接下來幾週：</p>
+        <p class="help" style="margin:0 0 8px">${tf('weeklyFound', {n: inspect.tabs.length})}</p>
         <ul class="wk-tabs">${inspect.tabs.map(t => `<li><span>${esc(t.title)}</span>${weeksSelect(t.gid, 2)}</li>`).join('')}</ul>
         ${whenPicker({ day: 2, hour: 8 })}
-        <div class="btn-row"><button class="btn send" id="wk-add-save">儲存</button><button class="btn plain" id="wk-add-cancel">取消</button></div>`
-      : `<label for="wk-url"><b>＋ 新增聚會安排試算表</b></label>
-        <div class="row"><input id="wk-url" type="url" inputmode="url" placeholder="貼上 Google 試算表的網址"><button class="btn plain small" id="wk-check">檢查</button></div>
-        <div class="help" style="margin-top:6px">格式：每個分頁一種聚會，第一欄時間、第二欄項目、上方一列是日期（例如 11/29）。試算表的「共用」要設成「知道連結的任何人」；要讓大家點紅字填名字，請設成「編輯者」。</div>`}
+        <div class="btn-row"><button class="btn send" id="wk-add-save">${t('extra16')}</button><button class="btn plain" id="wk-add-cancel">${t('extra17')}</button></div>`
+      : `<label for="wk-url"><b>${t('extra18')}</b></label>
+        <div class="row"><input id="wk-url" type="url" inputmode="url" placeholder="${t('extra19')}"><button class="btn plain small" id="wk-check">${t('extra20')}</button></div>
+        <div class="help" style="margin-top:6px">${t('extra23')}</div>`}
     </div>`;
   bindMailRow(() => drawWeeklyList(inspect));
   document.querySelectorAll('[data-wk-open]').forEach(b => b.onclick = () => go({ view: 'weekly', id: b.dataset.wkOpen }));
   if ($('wk-check')) $('wk-check').onclick = async () => {
     const b = $('wk-check'), url = $('wk-url').value.trim();
-    if (!url) { toast('請貼上試算表網址'); return; }
-    b.disabled = true; b.textContent = '檢查中';
+    if (!url) { toast(t('extra22')); return; }
+    b.disabled = true; b.textContent = t('extra21');
     try { const r = await api('weeklyInspect', { sheetUrl: url }); r.url = url; drawWeeklyList(r); }
-    catch (e) { toast(e.message); b.disabled = false; b.textContent = '檢查'; }
+    catch (e) { toast(e.message); b.disabled = false; b.textContent = t('extra20'); }
   };
   if ($('wk-add-cancel')) $('wk-add-cancel').onclick = () => drawWeeklyList();
   if ($('wk-add-save')) $('wk-add-save').onclick = async () => {
     const weeks = {}; document.querySelectorAll('[data-wk-gid]').forEach(x => { weeks[x.dataset.wkGid] = Number(x.value); });
     const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
-    try { WEEKLY_LIST = (await api('weeklySave', { sheetUrl: inspect.url, weeks, ...when })).list; toast(NOTIFY_EMAIL ? `已設定，${whenText(when)}會提醒你` : '已設定。記得填 Email 才收得到提醒'); drawWeeklyList(); }
+    try { WEEKLY_LIST = (await api('weeklySave', { sheetUrl: inspect.url, weeks, ...when })).list; toast(NOTIFY_EMAIL ? tf('weeklySavedWhen', {when: whenText(when)}) : t('weeklySetEmail')); drawWeeklyList(); }
     catch (e) { toast(e.message); }
   };
 }
 
 function drawWeeklyOne(w, digest) {
   const box = $('wk'); if (!box) return;
+  languageRedraw = () => { document.querySelector('.subbar h1').textContent = t('extra24'); document.querySelector('.subbar .back').textContent = '‹ ' + t('weeklyReminders'); drawWeeklyOne(w, digest); };
   const sheetUrl = `https://docs.google.com/spreadsheets/d/${w.sheetId}/edit`;
   const tabs = digest ? digest.tabs : null;
   box.innerHTML = `
     <div class="wk-set">
-      <p>資料來源：<a href="${esc(sheetUrl)}" target="_blank" rel="noopener">${esc(w.sheetName)}</a></p>
+      <p>${t('extra26')}<a href="${esc(sheetUrl)}" target="_blank" rel="noopener">${esc(w.sheetName)}</a></p>
       ${mailRowHtml()}
       <div id="wk-weeks">${tabs ? `<ul class="wk-tabs">${tabs.map(t => `<li><span>${esc(t.title)}</span>${weeksSelect(t.gid, w.weeks[t.gid] === undefined ? 2 : w.weeks[t.gid])}</li>`).join('')}</ul>` : ''}</div>
       ${whenPicker(w)}
-      ${w.lastSent ? `<p class="muted" style="font-size:13px;margin:0">上次發送：${esc(w.lastSent)}</p>` : ''}
+      ${w.lastSent ? `<p class="muted" style="font-size:13px;margin:0">${t('extra27')}${esc(w.lastSent)}</p>` : ''}
     </div>
     <div id="wk-digest">${digest ? weeklyHtml(digest) : loading()}</div>
-    <div class="btn-row"><button class="btn send" id="wk-send" ${digest && digest.sundays.length ? '' : 'disabled'}>發到群組</button><button class="btn plain" id="wk-reload">重新抓取</button></div>
-    <p class="help">內容直接取自試算表；要修改請改試算表，再按「重新抓取」。</p>
-    <button class="btn plain small danger" id="wk-remove" style="margin-top:18px">刪除這個提醒</button>`;
+    <div class="btn-row"><button class="btn send" id="wk-send" ${digest && digest.sundays.length ? '' : 'disabled'}>${t('extra28')}</button><button class="btn plain" id="wk-reload">${t('extra29')}</button></div>
+    <p class="help">${t('extra30')}</p>
+    <button class="btn plain small danger" id="wk-remove" style="margin-top:18px">${t('extra31')}</button>`;
   bindMailRow(() => drawWeeklyOne(w, digest));
   document.querySelectorAll('[data-wk-gid], #wk-day, #wk-hour').forEach(sel => sel.onchange = async () => {
     const weeks = { ...w.weeks }; document.querySelectorAll('[data-wk-gid]').forEach(x => { weeks[x.dataset.wkGid] = Number(x.value); });
     const when = { day: Number($('wk-day').value), hour: Number($('wk-hour').value) };
-    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast('已儲存'); $('wk-digest').innerHTML = loading(); loadDigest(w); }
+    try { WEEKLY_LIST = (await api('weeklySave', { id: w.id, weeks, ...when })).list; w = WEEKLY_LIST.find(x => x.id === w.id) || w; toast(t('extra34')); $('wk-digest').innerHTML = loading(); loadDigest(w); }
     catch (e) { toast(e.message); }
   });
   $('wk-reload').onclick = () => { $('wk-digest').innerHTML = loading(); loadDigest(w); };
   $('wk-send').onclick = () => sendWeekly(w, digest);
   $('wk-remove').onclick = async () => {
     const b = $('wk-remove');
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '確定刪除？再按一次'; setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '刪除這個提醒'; } }, 4000); return; }
-    try { WEEKLY_LIST = (await api('weeklyRemove', { id: w.id })).list; toast('已刪除（試算表本身不受影響）'); go({ view: 'weekly' }); }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = t('extra32'); setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = t('extra31'); } }, 4000); return; }
+    try { WEEKLY_LIST = (await api('weeklyRemove', { id: w.id })).list; toast(t('extra33')); go({ view: 'weekly' }); }
     catch (e) { toast(e.message); }
   };
   if (!digest) loadDigest(w);
@@ -2812,7 +2930,7 @@ async function loadDigest(w) {
 
 async function sendWeekly(w, digest) {
   const b = $('wk-send'); b.disabled = true;
-  const okSheet = () => sentSheet({ title: '聚會提醒已發送', sub: w.sheetName, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendWeekly(w, digest) }] });
+  const okSheet = () => sentSheet({ title: t('weeklySent'), sub: w.sheetName, actions: [{ label: t('done') }, { label: t('sendAnother'), run: () => sendWeekly(w, digest) }] });
   if (DEMO) { b.disabled = false; okSheet(); return; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單'); b.disabled = false; return; }
@@ -2822,7 +2940,7 @@ async function sendWeekly(w, digest) {
     b.disabled = false; okSheet();
     WEEKLY_LIST = (await api('weeklySent', { id: w.id })).list;
     drawWeeklyOne(WEEKLY_LIST.find(x => x.id === w.id) || w, digest);
-  } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
+  } catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); b.disabled = false; }
 }
 
 /* 填了名字之後，把最新的圖卡再貼回群組：從群組點進來的直接以本人名義貼出；
@@ -2837,50 +2955,52 @@ async function postUpdatedCard(msg) {
 }
 function offerPostButton(msg, anchor) {
   if (!anchor || document.getElementById('post-latest')) return;
-  anchor.insertAdjacentHTML('afterend', `<button class="btn send" id="post-latest" style="margin-top:12px">把最新的圖卡發到群組</button>`);
+  anchor.insertAdjacentHTML('afterend', `<button class="btn send" id="post-latest" style="margin-top:12px">${t('polish33')}</button>`);
   $('post-latest').onclick = async () => {
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-    try { const res = await liff.shareTargetPicker([msg], { isMultiple: true }); if (res) { $('post-latest').remove(); sentSheet({ title: '已發送最新圖卡', actions: [{ label: '完成' }] }); } }
-    catch (e) { toast('發送失敗：' + e.message); }
+    try { const res = await liff.shareTargetPicker([msg], { isMultiple: true }); if (res) { $('post-latest').remove(); sentSheet({ title: t('polish34'), actions: [{ label: t('polish15') }] }); } }
+    catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); }
   };
 }
 
 /* ---------- 群組成員：點紅字「待安排」→ 填名字（寫回聚會安排試算表） ---------- */
 async function weeklyClaimFlow() {
+  languageRedraw = null;
   const q = DEMO ? { wid: 'W1', gid: 0, md: '11/29', row: 6, slot: 6 } : { wid: PARAMS.get('s') || '', gid: PARAMS.get('wk'), md: PARAMS.get('md'), row: PARAMS.get('row'), slot: PARAMS.get('slot') };
   view(loading());
   drawWeeklyClaim(q, await api('weeklySlot', q));
 }
 function drawWeeklyClaim(q, r, saved) {
+  languageRedraw = () => drawWeeklyClaim(q, r, saved);
   const want = Number(q.slot);
   const open = r.slots.filter(x => !x.value);
   document.title = `${r.content}・${r.md}`;
   view(`<section class="solo">
-    ${ticket({ title: r.content, date: `${r.md}（日）${r.time || ''}`, place: '', desc: r.meeting, theme: 'service' }, `<div class="stub tally"><b>${r.slots.length - open.length}</b><span>／${r.slots.length} 位</span></div>`)}
-    ${saved ? `<p class="result-msg" style="text-align:center">✓ 已把「${esc(saved)}」填進聚會安排表，謝謝你！</p>` : ''}
+    ${ticket({ title: r.content, date: `${r.md}${lang === 'en' ? ' (Sun) ' : '（日）'}${r.time || ''}`, place: '', desc: r.meeting, theme: 'service' }, `<div class="stub tally"><b>${r.slots.length - open.length}</b><span>${tf('slotCount', {n: r.slots.length})}</span></div>`)}
+    ${saved ? `<p class="result-msg" style="text-align:center">${tf('weeklySaved', {name: esc(saved)})}</p>` : ''}
     <ol class="wk-slots">
-      ${r.slots.map((x, k) => `<li><span class="lb">${x.label ? esc(x.label) : `第 ${k + 1} 位`}</span>
-        ${x.value ? `<b>${esc(x.value)}</b>` : `<span class="row"><input data-slot="${x.r}" maxlength="20" placeholder="填名字" value="${x.r === want && !saved ? esc(r.myName || '') : ''}"><button class="btn send small" data-fill="${x.r}">填入</button></span>`}</li>`).join('')}
+      ${r.slots.map((x, k) => `<li><span class="lb">${x.label ? esc(x.label) : tf('slotNumber', {n: k + 1})}</span>
+        ${x.value ? `<b>${esc(x.value)}</b>` : `<span class="row"><input data-slot="${x.r}" maxlength="20" placeholder="${t('enterName')}" value="${x.r === want && !saved ? esc(r.myName || '') : ''}"><button class="btn send small" data-fill="${x.r}">${t('fill')}</button></span>`}</li>`).join('')}
     </ol>
-    <p class="help">${open.length ? '可以填自己，也可以幫別人填。填好會直接寫進聚會安排表。' : '這一項已經排滿了。'}</p>
-    ${!DEMO && liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
+    <p class="help">${open.length ? t('weeklyHelp') : t('weeklyFull')}</p>
+    ${!DEMO && liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
   </section>`);
   document.querySelectorAll('[data-fill]').forEach(b => b.onclick = async () => {
     const input = document.querySelector(`[data-slot="${b.dataset.fill}"]`), name = input.value.trim();
-    if (!name) { toast('請填寫名字'); input.focus(); return; }
-    b.disabled = true; b.textContent = '填入中';
+    if (!name) { toast(t('nameRequired')); input.focus(); return; }
+    b.disabled = true; b.textContent = t('filling');
     try {
       const res = await api('weeklyClaim', { ...q, slot: b.dataset.fill, name });
       drawWeeklyClaim(q, res, name);
       // 每填一次就把最新的圖卡再傳出去（填好的名字會出現在卡上，紅字少一格）
       if (res.digest && res.digest.sundays && res.digest.sundays.length) {
         const msg = buildWeeklyFlex(res.digest);
-        msg.altText = `🙋 ${name} 負責 ${r.md} ${r.content}｜最新聚會安排`.slice(0, 400);
+        msg.altText = tf('weeklyClaimedCard', {name, date:r.md, content:r.content}).slice(0, 400);
         if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.wk-slots'));
       } else if (!DEMO && liff.isInClient() && ['group', 'room', 'utou'].includes((liff.getContext() || {}).type)) {
-        liff.sendMessages([{ type: 'text', text: `🙋 ${name} 負責 ${r.md}（日）${r.meeting}・${r.content}` }]).catch(() => {}); // 後端還是舊版時的備案
+        liff.sendMessages([{ type: 'text', text: tf('weeklyClaimedText', {name, date:r.md, meeting:r.meeting, content:r.content}) }]).catch(() => {}); // 後端還是舊版時的備案
       }
-    } catch (e) { toast(e.message); b.disabled = false; b.textContent = '填入'; if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = t('fill'); if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
   });
 }
 
@@ -2889,7 +3009,7 @@ function buildWeeklyFlex(d) {
   const t = THEMES.service;
   const txt = (text, o = {}) => ({ type: 'text', text: String(text || ' ').slice(0, 120), size: 'sm', color: t.ink, wrap: true, ...o });
   const plain = i => i.people.length ? i.people.join('、')
-    : i.labeled.filter(l => l.value || l.gap).map(l => `${l.label} ${l.value || '待安排'}`).join('；') || (i.gap ? '待安排' : '');
+    : i.labeled.filter(l => l.value || l.gap).map(l => `${l.label} ${l.value || tr('extra38')}`).join('；') || (i.gap ? tr('extra38') : '');
   const bubbles = [];
   // 「修改安排表」：用外部瀏覽器開 Google 試算表（LINE 內建瀏覽器常常沒登入 Google）
   const sheetLink = m => d.config && d.config.sheetId ? `https://docs.google.com/spreadsheets/d/${d.config.sheetId}/edit?openExternalBrowser=1${m.gid !== undefined ? `#gid=${m.gid}` : ''}` : '';
@@ -2903,7 +3023,7 @@ function buildWeeklyFlex(d) {
         txt(m.name, { color: '#FFFFFF', weight: 'bold', size: 'lg', margin: 'sm' }),
         ...(m.span ? [txt(m.span, { color: '#E6F1F2', size: 'xs', margin: 'xs' })] : []) ] },
       ...(sheetLink(m) ? { footer: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
-        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看／修改安排表', uri: sheetLink(m) } } ] } } : {}),
+        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: tr('viewEditSchedule'), uri: sheetLink(m) } } ] } } : {}),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         ...head.map(i => ({ type: 'box', layout: 'vertical', backgroundColor: '#EAF3F4', cornerRadius: '8px', paddingAll: '8px', contents: [
           txt(i.content, { size: 'xs', color: '#5E7477' }), txt(plain(i) || '—', { weight: 'bold', size: 'md', color: '#1B2A2C' }) ] })),
@@ -2921,9 +3041,9 @@ function buildWeeklyFlex(d) {
             : i.labeled.filter(l => l.value).map(l => who(l.label, [l.value]));
           // 每一個空格各一行紅字，點了就能填名字（寫回試算表）
           const gaps = slots.length && m.gid !== undefined
-            ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}待安排${slots.length > 1 ? `（第 ${k + 1} 位）` : ''}・點我填名字`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
-                action: { type: 'uri', label: '填名字', uri: `https://liff.line.me/${LIFF_ID}?wk=${m.gid}&s=${encodeURIComponent(d.config.id || '')}&md=${encodeURIComponent(s.md)}&row=${i.row}&slot=${sl.r}` } }))
-            : (i.gap ? [txt('待安排', { size: 'xs', color: '#B03A2E', weight: 'bold' })] : []);
+            ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}${tr('extra38')}${slots.length > 1 ? ' (' + tf('slotNumber',{n:k+1}) + ')' : ''} · ${tr('enterName')}`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
+                action: { type: 'uri', label: tr('enterName'), uri: `https://liff.line.me/${LIFF_ID}?wk=${m.gid}&s=${encodeURIComponent(d.config.id || '')}&md=${encodeURIComponent(s.md)}&row=${i.row}&slot=${sl.r}` } }))
+            : (i.gap ? [txt(tr('extra38'), { size: 'xs', color: '#B03A2E', weight: 'bold' })] : []);
           return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
             txt(i.time.split(/[~～－-]/)[0], { size: 'xs', color: t.btn, weight: 'bold', flex: 0 }),
             { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
@@ -2933,10 +3053,10 @@ function buildWeeklyFlex(d) {
         }) ] },
     });
   }));
-  if (!bubbles.length) bubbles.push({ type: 'bubble', body: { type: 'box', layout: 'vertical', contents: [txt('這兩週試算表裡沒有安排。')] } });
+  if (!bubbles.length) bubbles.push({ type: 'bubble', body: { type: 'box', layout: 'vertical', contents: [txt(tr('noWeeklySchedule'))] } });
   return {
     type: 'flex',
-    altText: `【聚會提醒】${d.sundays.map(s => s.label).join('、')} 聚會內容與人位`.slice(0, 400),
+    altText: `${tr('extra24')}: ${d.sundays.map(s => s.label).join(', ')}`.slice(0, 400),
     contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles.slice(0, 12) },
   };
 }
@@ -2997,7 +3117,7 @@ function addDemoMeeting() {
 
 /* ================= 發送到群組 ================= */
 /** 發送成功頁：從下方滑出，打勾＋接下來要做什麼（一般 App 分享成功後的做法） */
-function sentSheet({ title = '已發送', sub = '', actions = [] }) {
+function sentSheet({ title = t('polish11'), sub = '', actions = [] }) {
   document.querySelectorAll('.sent-sheet').forEach(x => x.remove());
   const el = document.createElement('div');
   el.className = 'sent-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
@@ -3011,27 +3131,29 @@ function sentSheet({ title = '已發送', sub = '', actions = [] }) {
 const inLineApp = () => !DEMO && liff.isInClient && liff.isInClient();
 /** 發送／轉傳後：成功就跳出成功頁；member＝成員轉傳（在 LINE 裡優先「回到聊天室」） */
 async function shareWithSheet(ev, { done, member } = {}) {
-  const ok = await share(ev);
+  const ok = await share(ev, isClaimListEvent(ev) ? 'roll' : 'event');
   if (ok) sentSheet({
-    title: member ? '已轉傳' : '已發送到群組', sub: ev.title,
+    title: member ? t('polish12') : t('polish13'), sub: ev.title,
     actions: [
-      member && inLineApp() ? { label: '回到聊天室', run: () => liff.closeWindow() } : { label: '完成', run: done },
-      { label: member ? '再轉傳給別人' : '再發到其他群組', run: () => shareWithSheet(ev, { done, member }) },
+      member && inLineApp() ? { label: t('polish14'), run: () => liff.closeWindow() } : { label: t('polish15'), run: done },
+      { label: member ? t('polish16') : t('polish8'), run: () => shareWithSheet(ev, { done, member }) },
     ],
   });
   return ok;
 }
 
-async function share(ev) {
+async function share(ev, kind) {
   if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return true; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
-    const res = await liff.shareTargetPicker([ev.plan ? buildMeetingFlex(ev) : buildFlex(ev)], { isMultiple: true });
+    ev = await refreshEvent(ev);
+    const msg = kind === 'roll' ? buildRollFlex(ev, [], t('claimsOverview'), t('updatedVerb')) : ev.plan ? buildMeetingFlex(ev) : buildFlex(ev);
+    const res = await liff.shareTargetPicker([msg], { isMultiple: true });
     if (!res) toast('已取消發送');
     return !!res;
   } catch (e) {
-    toast('發送失敗：' + e.message); return false;
+    toast(tf('sendFailed', {message:translateMessage(e.message)})); return false;
   }
 }
 
@@ -3044,53 +3166,53 @@ const flexInfo = (k, v, t) => ({ type: 'box', layout: 'baseline', spacing: 'md',
 const flexPlace = (place, t) => {
   const p = placeInfo(place);
   return { type: 'box', layout: 'baseline', spacing: 'md', contents: [
-    { type: 'text', text: '地點', color: t.muted, size: 'sm', flex: 0 },
+    { type: 'text', text: tr('place'), color: t.muted, size: 'sm', flex: 0 },
     { type: 'text', text: p.name + (p.url ? ' 📍' : ''), wrap: true, color: p.url ? t.btn : t.ink, size: 'sm', flex: 1,
-      ...(p.url ? { decoration: 'underline', action: { type: 'uri', label: '開啟地圖', uri: p.url } } : {}) } ] };
+      ...(p.url ? { decoration: 'underline', action: { type: 'uri', label: tr('cardOpenMap'), uri: p.url } } : {}) } ] };
 };
 /** 說明：一般文字照原樣，網址各自一行、可以點 */
 const flexDesc = (desc, t) => {
   const parts = splitLinks(desc).map(p => p.url ? p : { text: p.text.replace(/^\s*\n|\n\s*$/g, '') }).filter(p => p.url || p.text.trim());
   const items = parts.map(p => p.url
-    ? { type: 'text', text: '🔗 ' + shortUrl(p.url), size: 'sm', color: t.btn, decoration: 'underline', wrap: true, action: { type: 'uri', label: '開啟連結', uri: p.url } }
+    ? { type: 'text', text: '🔗 ' + shortUrl(p.url), size: 'sm', color: t.btn, decoration: 'underline', wrap: true, action: { type: 'uri', label: tr('cardOpenLink'), uri: p.url } }
     : { type: 'text', text: p.text.trim(), size: 'sm', color: t.muted, wrap: true });
   return items.length === 1 ? { ...items[0], margin: 'lg' } : { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'xs', contents: items };
 };
 
-const flexButton = (label, ev) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
+const flexButton = (label, ev, opts = {}) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
   { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'box', layout: 'vertical', width: '6px', cornerRadius: '3px', backgroundColor: t.notch, contents: [] },
     { type: 'button', style: 'primary', color: t.btn, height: 'sm', flex: 1,
       action: { type: 'uri', label: String(label).slice(0, 20), uri: liffUrl(ev.id) } } ] },
-  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結
+  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結；接龍卡帶 roll=1，轉傳時仍用認領名單卡
   { type: 'button', style: 'link', height: 'sm', color: t.muted, margin: 'sm',
-    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) } } ] }; };
+    action: { type: 'uri', label: tr('cardShare'), uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
 
 function buildFlex(ev) {
   const t = themeOf(ev);
   const body = [{ type: 'text', text: ev.title, weight: 'bold', size: 'xl', wrap: true, color: t.ink }];
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
-  if (+ev.capacity) meta.push(flexInfo('名額', ev.capacity + ' 人', t));
-  if (shortTime(ev.deadline)) meta.push(flexInfo('截止', shortTime(ev.deadline), t));
+  if (+ev.capacity) meta.push(flexInfo(tr('slots'), ev.capacity + ' ' + tr('people'), t));
+  if (shortTime(ev.deadline)) meta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
   if (meta.length) body.push({ type: 'box', layout: 'vertical', margin: 'lg', spacing: 'sm', contents: meta });
   if (ev.desc) {
     const cd = cardDesc(ev.desc);
     body.push(flexDesc(cd.text, t));
-    if (cd.cut) body.push({ type: 'text', text: '看完整說明 ›', size: 'sm', color: t.btn, weight: 'bold', margin: 'sm', action: { type: 'uri', label: '看完整說明', uri: liffUrl(ev.id) } });
+    if (cd.cut) body.push({ type: 'text', text: tr('fullDescription'), size: 'sm', color: t.btn, weight: 'bold', margin: 'sm', action: { type: 'uri', label: tr('cardReadMore'), uri: liffUrl(ev.id) } });
   }
 
   const bubble = {
     type: 'bubble',
     styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: body },
-    footer: flexButton(ev.button || '我要登記', ev),
+    footer: flexButton(ev.button || tr('signupNow'), ev),
   };
   if (isHttps(ev.image)) {
     bubble.hero = { type: 'image', url: ev.image, size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action: { type: 'uri', uri: liffUrl(ev.id) } };
   }
-  return { type: 'flex', altText: `【登記】${ev.title}`.slice(0, 400), contents: bubble };
+  return { type: 'flex', altText: `${tr('cardSignupTitle')}: ${ev.title}`.slice(0, 400), contents: bubble };
 }
 
 /** 提醒卡：上方色帶寫「明天 18:00 開始」，下面是時間地點與目前人數 */
@@ -3098,28 +3220,28 @@ function buildRemindFlex(ev) {
   const t = themeOf(ev);
   const when = untilText(ev);
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
   const dl = (ev.deadline || '').replace(' ', 'T');
-  if (dl && new Date(dl) > new Date()) meta.push(flexInfo('截止', shortTime(ev.deadline), t));
-  const count = `${headcount(ev)}${ev.capacity ? `／名額 ${ev.capacity}` : ''}`;
+  if (dl && new Date(dl) > new Date()) meta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
+  const count = `${headcount(ev)}${ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : ''}`;
   const open = ev.state === 'open' || !ev.state;
   return {
     type: 'flex',
-    altText: `⏰ 提醒：「${ev.title}」${when}`.slice(0, 400),
+    altText: `⏰ ${tr('reminderTitle')}: ${ev.title} ${when}`.slice(0, 400),
     contents: {
       type: 'bubble',
       styles: { header: { backgroundColor: t.btn }, body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
       header: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [
-        { type: 'text', text: '⏰ 活動提醒', size: 'sm', color: t.notch, weight: 'bold' },
+        { type: 'text', text: tr('cardReminder'), size: 'sm', color: t.notch, weight: 'bold' },
         { type: 'text', text: when, size: 'xl', color: '#FFFFFF', weight: 'bold', margin: 'sm', wrap: true } ] },
       body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
         { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
         ...(meta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: meta }] : []),
         ...(ev.plan && !ev.plan.signup ? [] : [{ type: 'text', text: count, size: 'sm', color: t.muted, margin: 'md' }]) ] },
-      footer: ev.plan && !ev.plan.signup ? { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'primary', color: t.btn, height: 'sm', action: { type: 'uri', label: '查看流程與配搭', uri: planUrl(ev.id) } }] }
-        : open ? flexButton('還沒登記？按這裡', ev)
-        : { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看名單', uri: liffUrl(ev.id) } }] },
+      footer: ev.plan && !ev.plan.signup ? { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'primary', color: t.btn, height: 'sm', action: { type: 'uri', label: tr('viewSchedule'), uri: planUrl(ev.id) } }] }
+        : open ? flexButton(tr('cardSignup'), ev)
+        : { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: tr('cardViewList'), uri: liffUrl(ev.id) } }] },
     },
   };
 }
@@ -3148,25 +3270,57 @@ function guestsFrom(questions, answersList) {
 /** 人數說明：有「同行人數」題目時，算出實際參加人數 */
 const hasGuests = ev => typeof ev.guests === 'number' && ev.guests > 0;
 const totalOf = ev => (ev.count || 0) + (hasGuests(ev) ? ev.guests : 0);
-const headcount = (ev, n = ev.count || 0) => hasGuests(ev) ? `登記 ${n} 人＋同行 ${ev.guests} 位＝共 ${n + ev.guests} 人` : `目前 ${n} 人登記`;
+const headcount = (ev, n = ev.count || 0) => hasGuests(ev) ? tf('countWithGuests', {n, guests: ev.guests, total: n + ev.guests}) : tf('countRegistered', {n});
 
-function buildRollFlex(ev, names, who, verb = '登記了') {
+/** 認領表模式的時段題（略過所屬小區等下拉題） */
+const claimSlotsOf = ev => (ev.questions || []).map((q, i) => qOpts(q).length ? null : ({
+  title: qText(q),
+  names: ((ev.claims && ev.claims[i]) || []).map(n => String(n || '').trim()).filter(Boolean),
+})).filter(Boolean);
+
+function claimRollCount(ev, names) {
+  const people = ev.count || (names || []).length || 0;
+  const claimed = claimSlotsOf(ev).filter(s => s.names.length).length;
+  const cap = ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : '';
+  if (!people && !claimed) return `${tr('claimedNone')}${cap}`;
+  return tf('claimRollSummary',{people,claimed,cap});
+}
+
+function claimRollSections(ev, t, maxPer) {
+  return claimSlotsOf(ev).map((s, idx) => {
+    const n = s.names.length;
+    const shown = s.names.slice(0, maxPer).map(x => String(x).slice(0, 40));
+    const lines = n
+      ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [tf('cardMorePeople',{n})] : [])
+      : [tr('cardNone')];
+    return {
+      type: 'box', layout: 'vertical', spacing: 'xs', margin: idx ? 'lg' : 'none',
+      contents: [
+        { type: 'text', text: (s.title || tr('unnamed')).slice(0, 80), weight: 'bold', size: 'md', color: t.ink, wrap: true },
+        { type: 'text', text: lines.join('\n'), size: 'md', color: n ? t.ink : t.muted, wrap: true },
+      ],
+    };
+  });
+}
+
+function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
   const t = themeOf(ev);
+  if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
   const n = names.length;
   const MAX = 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
   const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
     { type: 'text', text: `${i + 1}.`, size: 'md', weight: 'bold', color: t.btn, flex: 1, align: 'end' },
     { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
-  if (n > MAX) rows.push({ type: 'text', text: `…還有 ${n - MAX} 人`, size: 'sm', color: t.muted, margin: 'md' });
+  if (n > MAX) rows.push({ type: 'text', text: tf('cardRemaining',{n:n-MAX}), size: 'sm', color: t.muted, margin: 'md' });
   // 時間、地點也放在接龍卡上，不用再滑上去找原本的圖卡
   const rollMeta = [];
-  if (ev.date) rollMeta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) rollMeta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) rollMeta.push(flexPlace(ev.place, t));
-  if (shortTime(ev.deadline)) rollMeta.push(flexInfo('截止', shortTime(ev.deadline), t));
-  const count = `${headcount(ev, n)}${ev.capacity ? `／名額 ${ev.capacity}` : ''}`;
+  if (shortTime(ev.deadline)) rollMeta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
+  const count = `${headcount(ev, n)}${ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : ''}`;
   return {
     type: 'flex',
-    altText: `${who} ${verb}「${ev.title}」，${count}`.slice(0, 400),
+    altText: `${who} ${verb} ${ev.title} · ${count}`.slice(0, 400),
     contents: {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
@@ -3177,9 +3331,49 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: rows.length ? rows : [{ type: 'text', text: '—', color: t.muted }] },
       ] },
-      footer: flexButton('我也要登記', ev),
+      footer: flexButton(tr('cardSignupToo'), ev, { roll: true }),
     },
   };
+}
+
+/** 認領表模式接龍：逐題列出所有時段，下面是已填的名字；空題標「（尚無）」 */
+function buildClaimRollFlex(ev, names, who, verb, t) {
+  const count = claimRollCount(ev, names);
+  // 時間／地點用 md，方便長者閱讀
+  const metaItem = (k, v, extra = {}) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+    { type: 'text', text: k, color: t.muted, size: 'md', flex: 0 },
+    { type: 'text', text: String(v), wrap: true, color: extra.color || t.ink, size: 'md', flex: 1, ...extra } ] });
+  const rollMeta = [];
+  if (ev.date) rollMeta.push(metaItem(tr('time'), ev.date));
+  if (ev.place) {
+    const p = placeInfo(ev.place);
+    rollMeta.push(metaItem(tr('place'), p.name + (p.url ? ' 📍' : ''), p.url ? { color: t.btn, decoration: 'underline', action: { type: 'uri', label: tr('cardOpenMap'), uri: p.url } } : {}));
+  }
+  if (shortTime(ev.deadline)) rollMeta.push(metaItem(tr('deadlineShort'), shortTime(ev.deadline)));
+  let maxPer = 12;
+  const make = () => ({
+    type: 'flex',
+    altText: `${who} ${verb} ${ev.title} · ${count}`.slice(0, 400),
+    contents: {
+      type: 'bubble', size: 'mega',
+      styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
+      body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
+        { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
+        ...(rollMeta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: rollMeta }] : []),
+        { type: 'text', text: count, size: 'md', color: t.muted, margin: 'md', wrap: true },
+        { type: 'separator', margin: 'lg', color: t.line },
+        { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
+      ] },
+      footer: flexButton(tr('cardSignupToo'), ev, { roll: true }),
+    },
+  });
+  let msg = make();
+  // LINE 單張圖卡約 30KB；人多時減少每題顯示的名字
+  while (JSON.stringify(msg).length > 28000 && maxPer > 2) {
+    maxPer = Math.max(2, Math.floor(maxPer / 2));
+    msg = make();
+  }
+  return msg;
 }
 
 main();
