@@ -578,7 +578,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.2';
+const APP_VERSION = '1.63.3';
 const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -600,7 +600,7 @@ function placeInfo(place) {
   const m = s.match(URL_RE);
   const name = (m ? s.replace(m[0], '') : s).replace(/\s+/g, ' ').trim();
   const url = m ? m[0] : name ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name) : '';
-  return { name: name || '查看地圖', url: url.length <= 1000 ? url : '' };
+  return { name: name || t('polish37'), url: url.length <= 1000 ? url : '' };
 }
 /** 把文字切成「一般文字」與「網址」片段 */
 function splitLinks(text) {
@@ -845,7 +845,7 @@ async function main() {
     else if (eventId || demoMember) await memberFlow(eventId || 'E1');
     else await publisherFlow();
   } catch (e) {
-    view(`<section class="solo">${ticket({ title: '無法開啟' }, `<div class="result-msg"><p>${esc(e.message)}</p><p class="muted">請關閉後從 LINE 重新開啟一次。</p></div>`)}</section>`);
+    view(`<section class="solo">${ticket({ title: t('polish0') }, `<div class="result-msg"><p>${esc(translateMessage(e.message))}</p><p class="muted">${t('polish1')}</p></div>`)}</section>`);
   }
 }
 
@@ -1006,7 +1006,7 @@ async function myDataFlow() {
       setSession(null);
       MEMBERS = null;
       view(`<section class="solo">${ticket({ title: t('extra9') }, `<div class="result-msg"><p>${tf('myDataRemoved', {n: r.logs || 0})}</p><p class="muted">${t('extra10')}</p></div>`, `<div class="stamp land ink" aria-hidden="true">${t('extra11')}</div>`)}
-        ${liff.isInClient() ? `<button class="btn plain" style="margin-top:18px" onclick="liff.closeWindow()">關閉</button>` : ''}</section>`);
+        ${liff.isInClient() ? `<button class="btn plain" style="margin-top:18px" onclick="liff.closeWindow()">${t('polish2')}</button>` : ''}</section>`);
     } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('extra6'); }
   };
 }
@@ -1034,7 +1034,7 @@ function paintPending(ev) {
   if (RESULT_SHOWN) return;
   PENDING_PAINTED = true;
   if (ev.title) document.title = ev.title;
-  view(`<section class="solo">${ticket(ev, `<div class="result-msg"><p class="muted">登記中…</p>${loading()}</div>`)}</section>`);
+  view(`<section class="solo">${ticket(ev, `<div class="result-msg"><p class="muted">${t('polish3')}</p>${loading()}</div>`)}</section>`);
 }
 async function memberFlow(eventId) {
   if (!PENDING_PAINTED) view(loading());
@@ -1094,13 +1094,14 @@ function showResult(r, eventId, redraw = false) {
 
 /** 以登記者名義在原本的聊天室貼出最新的接龍名單 */
 async function postRoll(ev, names, who, verb = '登記了') {
+  if (lang === 'en') verb = ({'登記了':'signed up for', '更新了回答':'updated answers for', '取消了登記':'cancelled signup for'})[verb] || verb;
   const note = $('posted');
   const say = t => { note.hidden = false; note.textContent = t; };
   if (DEMO) return say(t('previewPosted'));
   const ctx = liff.isInClient() ? liff.getContext() : null;
   const type = ctx && ctx.type;
   if (!['group', 'room', 'utou'].includes(type)) {
-    return say(`名單沒有貼出：要從群組裡的圖卡打開才能貼（目前是 ${type || '外部瀏覽器'}）。登記本身已完成。`);
+    return say(tf('listNotPosted', {where:type || t('externalBrowser')}));
   }
   try {
     // 還沒同意「傳送訊息到聊天室」就先請他同意
@@ -1113,7 +1114,7 @@ async function postRoll(ev, names, who, verb = '登記了') {
     say(t('postedList'));
     return true;
   } catch (e) {
-    say(`名單沒有貼到聊天室（${e.code ? e.code + '：' : ''}${e.message}）。登記本身已完成。`);
+    say(tf('listPostFailed', {error:(e.code ? e.code + ': ' : '') + translateMessage(e.message)}));
     return false;
   }
 }
@@ -1301,7 +1302,7 @@ function render() {
   if (ROUTE.view === 'detail') return renderDetail(ROUTE.id);
   if (ROUTE.view === 'edit') return renderEdit(ROUTE.id);
   if (ROUTE.view === 'weekly') return renderWeekly();
-  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send" data-i18n="send">發送到 LINE 群組</button></div></div>` : '';
+  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send" data-i18n="send">${t('polish10')}</button></div></div>` : '';
   view(`
     <header class="top"><a class="brand" href="./" id="home-link" aria-label="回到首頁" data-i18n-aria-label="home"><img class="logo" src="icons/icon.svg?v=3" alt="" width="44" height="44"><h1 data-i18n="heading">建立活動登記圖卡</h1></a><button class="help" id="help" type="button" aria-label="使用教學" data-i18n-aria-label="help">?</button></header>
     ${DEMO ? `<p class="demo-note" data-i18n="previewMode">預覽模式：目前使用範例資料。</p>` : ''}
@@ -1433,7 +1434,7 @@ function bindEventForm(d) {
 /* ---------- 活動前提醒 ----------
    個人帳號不能自動發到群組：到了時間寄 Email 給建立者（平台也會標示），建立者按一下就把提醒卡發出去 */
 const REMIND_OPTS = [[168, '前 7 天'], [24, '前 24 小時'], [1, '前 1 小時']];
-const remindName = h => (REMIND_OPTS.find(x => x[0] === h) || [0, ''])[1];
+const remindName = h => ({168: t('sevenDays'), 24: t('twentyFourHours'), 1: t('oneHour')})[h] || '';
 let NOTIFY_EMAIL = '';
 let editingMail = false;
 
@@ -1446,15 +1447,15 @@ function drawRemind(d) {
   const box = $('r-mail');
   if (!on) { box.innerHTML = ''; return; }
   if (NOTIFY_EMAIL && !editingMail) {
-    box.innerHTML = `<div class="remind-mail"><div class="help" style="margin:0">提醒通知會寄到 <b>${esc(NOTIFY_EMAIL)}</b>　<a href="#" id="mail-edit">修改</a></div></div>`;
+    box.innerHTML = `<div class="remind-mail"><div class="help" style="margin:0">${t('mailReminderTo')} <b>${esc(NOTIFY_EMAIL)}</b>　<a href="#" id="mail-edit">${t('polish22')}</a></div></div>`;
     $('mail-edit').onclick = e => { e.preventDefault(); editingMail = true; drawRemind(d); };
     return;
   }
   box.innerHTML = `<div class="remind-mail">
-      <label for="mail-in"><b>提醒要寄到哪個 Email？</b></label>
+      <label for="mail-in"><b>${t('polish20')}</b></label>
       <div class="row"><input id="mail-in" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" value="${esc(NOTIFY_EMAIL)}">
-        <button type="button" class="btn plain small" id="mail-save">儲存</button></div>
-      <div class="help" style="margin-top:6px">只用來寄提醒給你，所有活動共用，可隨時修改或清空。沒填的話，只有打開平台時才看得到「該發提醒了」。</div>
+        <button type="button" class="btn plain small" id="mail-save">${t('polish21')}</button></div>
+      <div class="help" style="margin-top:6px">${t('polish23')}</div>
     </div>`;
   $('mail-save').onclick = async () => {
     const b = $('mail-save'), v = $('mail-in').value.trim();
@@ -1525,12 +1526,12 @@ function untilText(ev) {
   const s = startDate(ev); if (!s) return '';
   const ms = s - new Date();
   const hm = `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
-  if (ms <= 0) return '活動已開始';
-  if (ms < 90 * 60000) return `${Math.max(1, Math.round(ms / 60000))} 分鐘後開始`;
-  if (s.toDateString() === new Date().toDateString()) return `今天 ${hm} 開始`;
-  if (s.toDateString() === new Date(Date.now() + 86400000).toDateString()) return `明天 ${hm} 開始`;
-  if (ms < 48 * 3600000) return `${Math.round(ms / 3600000)} 小時後開始`;
-  return `還有 ${Math.round(ms / 86400000)} 天`;
+  if (ms <= 0) return t('polish29');
+  if (ms < 90 * 60000) return tf('startsMinutes', {n: Math.max(1, Math.round(ms / 60000))});
+  if (s.toDateString() === new Date().toDateString()) return tf('startsToday', {time: hm});
+  if (s.toDateString() === new Date(Date.now() + 86400000).toDateString()) return tf('startsTomorrow', {time: hm});
+  if (ms < 48 * 3600000) return tf('startsHours', {n: Math.round(ms / 3600000)});
+  return tf('startsDays', {n: Math.round(ms / 86400000)});
 }
 
 const optionsPreview = t => {
@@ -1620,7 +1621,7 @@ function fmtRange(start, end) {
   const p = s => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
   const a = p(start); if (!a) return '';
   const b = p(end);
-  const day = d => `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
+  const day = d => lang === 'en' ? `${d.getMonth() + 1}/${d.getDate()} (${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]})` : `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
   const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   let t = `${day(a)} ${hm(a)}`;
   if (b) t += a.toDateString() === b.toDateString() ? `–${hm(b)}` : ` – ${day(b)} ${hm(b)}`;
@@ -1645,7 +1646,7 @@ const toPayload = d => ({
   ...(d.kind === 'meeting' && d.plan && !d.plan.signup ? { capacity: '', deadline: '', questions: [] } : {}),
 });
 /** 下拉選單的題目一定要有選項 */
-const questionProblem = d => { const bad = d.questions.find(q => q.q.trim() && q.type === 'select' && !splitOptions(q.optionsText).length); return bad ? `「${bad.q.trim()}」是下拉選單，請填寫選項` : ''; };
+const questionProblem = d => { const bad = d.questions.find(q => q.q.trim() && q.type === 'select' && !splitOptions(q.optionsText).length); return bad ? tf('questionNeedsOptions', {name:bad.q.trim()}) : ''; };
 
 /* ---------- 從過去的活動套用 ---------- */
 /** 自己建立過的活動＋刪除後保留的範本，同名只留最新一筆，最多 8 個 */
@@ -1658,14 +1659,14 @@ function templateList() {
 function templatesHtml() {
   const list = templateList();
   if (!list.length) return '';
-  return `<section class="templates" aria-label="從過去的活動套用">
-    <h2 data-i18n="templateHeading">從過去的活動套用</h2>
+  return `<section class="templates" data-i18n-aria-label="templateHeading">
+    <h2 data-i18n="templateHeading">${t('polish36')}</h2>
     <div class="tpl-row">${list.map((e, i) => `
       <div class="tpl-wrap">
         <button type="button" class="tpl" data-tpl="${i}" style="--tc:${themeOf(e).btn}">
           <b>${esc(e.title)}</b><small>${esc(e.place ? placeInfo(e.place).name : t('noLocation'))}</small>${e.saved ? `<small class="saved" data-i18n="deletedEvent">${t('deletedEvent')}</small>` : ''}
         </button>
-        ${e.saved ? `<button type="button" class="tpl-x" data-tpldel="${i}" aria-label="移除「${esc(e.title)}」這個範本">×</button>` : ''}
+        ${e.saved ? `<button type="button" class="tpl-x" data-tpldel="${i}" aria-label="${esc(tf('removeTemplate', {name:e.title}))}">×</button>` : ''}
       </div>`).join('')}</div>
     <p class="help" data-i18n="templateHelp">套用後可以再修改；時間不會帶入，請填新的時間。</p>
   </section>`;
@@ -1675,9 +1676,9 @@ function bindTemplates() {
   const list = templateList();
   document.querySelectorAll('[data-tpldel]').forEach(b => b.onclick = async () => {
     const e = list[+b.dataset.tpldel];
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = '移除？'; setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '×'; } }, 3000); return; }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = t('polish30'); setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = '×'; } }, 3000); return; }
     b.disabled = true;
-    try { TEMPLATES = (await api('deleteTemplate', { title: e.title })).templates; toast(`已移除範本「${e.title}」`); render(); }
+    try { TEMPLATES = (await api('deleteTemplate', { title: e.title })).templates; toast(tf('templateRemoved', {name:e.title})); render(); }
     catch (err) { toast(err.message); b.disabled = false; }
   });
   document.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
@@ -1695,7 +1696,7 @@ function bindTemplates() {
     render();
     const start = document.querySelector('[data-k=start]');
     if (start) { start.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => start.focus(), 400); }
-    toast(`已套用「${e.title}」，請填新的時間`);
+    toast(tf('templateApplied', {name:e.title}));
   });
 }
 
@@ -1718,22 +1719,22 @@ async function createAndSend() {
     return;
   }
   const btn = $('send');
-  btn.disabled = true; btn.textContent = '建立中';
+  btn.disabled = true; btn.textContent = t('polish4');
   try {
     const { event } = await api('createEvent', { event: toPayload(draft) });
-    btn.textContent = '選擇群組';
+    btn.textContent = t('polish5');
     const ok = await share(event);
     draft = blankDraft();
     await refreshEvents();
     TAB = 'sent'; go({ view: 'detail', id: event.id });
     // 成功：跳出成功頁；取消：活動已建立，停在詳情頁，可以之後再發
-    if (ok) sentSheet({ title: '活動已建立並發送', sub: event.title, actions: [
-      { label: '查看活動' },
-      { label: '再發到其他群組', run: () => shareWithSheet(event) },
-      { label: '建立下一個活動', run: () => { TAB = 'new'; go({ view: 'tabs' }); } } ] });
+    if (ok) sentSheet({ title: t('polish6'), sub: event.title, actions: [
+      { label: t('polish7') },
+      { label: t('polish8'), run: () => shareWithSheet(event) },
+      { label: t('polish9'), run: () => { TAB = 'new'; go({ view: 'tabs' }); } } ] });
     else toast('活動已建立，還沒發送；可以在這裡按「發送到群組」');
   } catch (e) {
-    toast(e.message); btn.disabled = false; btn.textContent = '發送到 LINE 群組';
+    toast(e.message); btn.disabled = false; btn.textContent = t('polish10');
   }
 }
 
@@ -1813,14 +1814,14 @@ function renderSentList() {
     const regs = EVENTS.filter(e => SELECTED.has(e.id)).reduce((n, e) => n + (e.count || 0), 0);
     if (!del.classList.contains('armed')) {
       del.classList.add('armed');
-      del.textContent = `確定刪除 ${ids.length} 個活動？${regs ? `${regs} 筆登記也會刪除，` : ''}再按一次`;
+      del.textContent = tf('bulkConfirm', {n:ids.length, records:regs ? tf('deleteRecords', {n:regs}) : ''});
       setTimeout(() => { if (del.isConnected && !del.disabled) { del.classList.remove('armed'); del.textContent = `${tf('bulkDelete', {n: SELECTED.size})}`; } }, 4000);
       return;
     }
-    del.disabled = true; del.textContent = '刪除中';
+    del.disabled = true; del.textContent = t('polish18');
     try {
       const r = await api('deleteEvents', { eventIds: ids });
-      toast(`已刪除 ${r.events} 個活動${r.logs ? `、${r.logs} 筆登記` : ''}，內容已保留成範本`);
+      toast(tf('bulkDeleted', {n:r.events, records:r.logs ? tf('deletedRecords', {n:r.logs}) : ''}));
       SELECTING = false; SELECTED.clear();
       await refreshEvents();
       render();
@@ -1897,17 +1898,17 @@ function drawDetail(d, keepScroll) {
     const b = $('del');
     if (!b.classList.contains('armed')) {
       b.classList.add('armed');
-      b.textContent = list.length ? `確定刪除？${list.length} 筆登記也會一起刪除` : '確定刪除這個活動？';
-      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = '刪除活動'; } }, 4000);
+      b.textContent = list.length ? tf('deleteWithSignups', {n:list.length}) : t('deleteConfirm');
+      setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('armed'); b.textContent = t('polish19'); } }, 4000);
       return;
     }
-    b.disabled = true; b.textContent = '刪除中';
+    b.disabled = true; b.textContent = t('polish18');
     try {
       await api('deleteEvent', { eventId: ev.id });
-      toast(`已刪除「${ev.title}」，內容已保留成範本，之後可在「新活動」一鍵套用。`);
+      toast(tf('eventDeleted', {name:ev.title}));
       await refreshEvents();
       TAB = 'sent'; go({ view: 'tabs' });
-    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = '刪除活動'; }
+    } catch (e) { toast(e.message); b.disabled = false; b.classList.remove('armed'); b.textContent = t('polish19'); }
   };
   if ($('copy-plan')) $('copy-plan').onclick = () => copyText(planText(ev), '已複製流程與配搭');
   if ($('toggle')) $('toggle').onclick = async () => {
@@ -1928,20 +1929,20 @@ function remindBoxHtml(ev) {
   const due = dueReminders(ev);
   const lines = (ev.remind || []).map(h => {
     const at = new Date(s - h * 3600000);
-    const st = (ev.reminded || []).includes(h) ? '✓ 已發' : due.includes(h) ? '<b style="color:var(--stamp)">該發了</b>' : `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 通知你`;
+    const st = (ev.reminded || []).includes(h) ? t('polish24') : due.includes(h) ? `<b style="color:var(--stamp)">${t('polish25')}</b>` : `${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} ${t('reminderAt')}`;
     return `<li><b>${remindName(h)}</b>　${st}</li>`;
   }).join('');
   return `<section class="remind-box ${due.length ? 'due' : ''}">
-    <h3>⏰ 活動提醒　<small style="font-weight:400;color:var(--ink-2)">${esc(untilText(ev))}</small></h3>
-    ${lines ? `<ul>${lines}</ul>` : `<ul><li>沒有設定提醒時段，可以按「編輯」加上。</li></ul>`}
-    <button class="btn ${due.length ? 'send' : 'plain'}" id="remind-send">發提醒到群組</button>
+    <h3>⏰ ${t('reminders')}　<small style="font-weight:400;color:var(--ink-2)">${esc(untilText(ev))}</small></h3>
+    ${lines ? `<ul>${lines}</ul>` : `<ul><li>${t('polish27')}</li></ul>`}
+    <button class="btn ${due.length ? 'send' : 'plain'}" id="remind-send">${t('polish28')}</button>
   </section>`;
 }
 
 async function sendReminder(ev) {
   const b = $('remind-send');
   b.disabled = true;
-  if (DEMO) { b.disabled = false; sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] }); return; }
+  if (DEMO) { b.disabled = false; sentSheet({ title: t('polish17'), sub: ev.title, actions: [{ label: t('polish15') }, { label: t('polish8'), run: () => sendReminder(ev) }] }); return; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單'); b.disabled = false; return; }
   try {
@@ -1950,10 +1951,10 @@ async function sendReminder(ev) {
     const offsets = dueReminders(ev);
     if (offsets.length) await api('markReminded', { eventId: ev.id, offsets });
     b.disabled = false;
-    sentSheet({ title: '提醒已發送', sub: ev.title, actions: [{ label: '完成' }, { label: '再發到其他群組', run: () => sendReminder(ev) }] });
+    sentSheet({ title: t('polish17'), sub: ev.title, actions: [{ label: t('polish15') }, { label: t('polish8'), run: () => sendReminder(ev) }] });
     await refreshEvents();
     delete DETAIL_CACHE[ev.id]; renderDetail(ev.id);
-  } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
+  } catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); b.disabled = false; }
 }
 
 let STAT_COPY = [];
@@ -1969,7 +1970,7 @@ function statsHtml(ev, list) {
   const dayList = [...days].slice(-14);
   const peak = Math.max(...dayList.map(d => d[1]));
   const trend = `<div class="stat"><h3>${t('signupTrend')}</h3><p class="meta">${tf('trendMeta', {n:list.length})}</p>
-    <div class="chart" role="img" aria-label="${dayList.map(([d, n]) => `${d} ${n} 人`).join('，')}">
+    <div class="chart" role="img" aria-label="${dayList.map(([d, n]) => `${d} ${n} ${t('people')}`).join('，')}">
       ${dayList.map(([d, n]) => `<div class="col"><div class="track"><span class="n">${n}</span><i style="height:${Math.max(6, n / peak * 100)}%"></i></div><span class="d">${esc(d)}</span></div>`).join('')}
     </div></div>`;
 
@@ -1994,7 +1995,7 @@ function statsHtml(ev, list) {
     if (GUEST_RE.test(q) && !opts.length) {
       const sum = filled.reduce((s, x) => s + countPeople(x.v), 0);
       return `<div class="stat">${head('')}<p class="sum"><b>${sum}</b><span>${t('addedToTotal')}</span></p>
-        <ul class="who">${filled.map(x => `<li>${esc(x.name)}：${esc(x.v)}（${countPeople(x.v)} 人）</li>`).join('')}</ul></div>`;
+        <ul class="who">${filled.map(x => `<li>${esc(x.name)}：${esc(x.v)}（${countPeople(x.v)} ${t('people')}）</li>`).join('')}</ul></div>`;
     }
 
     // 其他題目：依答案分組，每組下面列出名字
@@ -2020,7 +2021,7 @@ function statsHtml(ev, list) {
     STAT_COPY[i] = `${ev.title}｜${q}\n` + sorted.filter(g => g.names.length).map(g => `【${g.label}】${g.names.length} 人\n${g.names.join('、')}`).join('\n');
     const blocks = sorted.map(g => `
       <section class="group-block ${g.none ? 'none' : ''}">
-        <div class="top"><span class="lbl">${esc(g.label)}</span><span class="cnt">${g.names.length} 人</span></div>
+        <div class="top"><span class="lbl">${esc(g.label)}</span><span class="cnt">${g.names.length} ${t('people')}</span></div>
         <div class="bar"><i style="width:${g.names.length / top * 100}%"></i></div>
         ${g.names.length ? `<ol class="names">${g.names.map(n => `<li>${esc(n)}</li>`).join('')}</ol>` : ''}
       </section>`).join('');
@@ -2121,15 +2122,15 @@ function drawMembers() {
       </div>
     </li>`).join('');
   const byRow = row => MEMBERS.find(m => m.row === +row);
-  ul.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => armThen(b, '確定解除？', async () => {
+  ul.querySelectorAll('[data-unbind]').forEach(b => b.onclick = () => armThen(b, t('polish31'), async () => {
     const m = byRow(b.dataset.unbind);
     MEMBERS = (await api('unbindMember', { row: m.row, name: m.name })).members;
-    toast(`已解除 ${m.name} 的綁定，他下次登記要重新填姓名和手機`); render();
+    toast(tf('memberUnlinked', {name:m.name})); render();
   }));
-  ul.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => armThen(b, '確定移除？', async () => {
+  ul.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => armThen(b, t('polish32'), async () => {
     const m = byRow(b.dataset.remove);
     MEMBERS = (await api('removeMember', { row: m.row, name: m.name })).members;
-    toast(`已把 ${m.name} 移出名單`); render();
+    toast(tf('memberRemoved', {name:m.name})); render();
   }));
 }
 
@@ -2205,7 +2206,7 @@ function maybeStartTour() {
   if (seen >= TOUR_VERSION) return;
   markTour();
   const fresh = TOUR_STEPS.filter(s => s.since > seen && (!s.admin || ME.isAdmin));
-  if (fresh.length) notice(`新功能：${fresh.map(s => s.title).join('、')}`, '看介紹', () => startTour(fresh));
+  if (fresh.length) notice(tf('newFeatures', {features:fresh.map(s => lang === 'en' ? TOUR_EN[TOUR_STEPS.indexOf(s)][0] : s.title).join(', ')}), t('viewGuide'), () => startTour(fresh));
 }
 
 function notice(text, action, fn) {
@@ -2525,7 +2526,7 @@ function flowItemHtml(p, f, i) {
   </div>`;
 }
 function roleChips(r, path, editable) {
-  let h = r.names.map((n, k) => `<span class="pl-chip">${esc(n)}${editable ? `<button type="button" data-pa="rmName" data-p="${path}" data-k="${k}" aria-label="移除${esc(n)}">×</button>` : ''}</span>`).join('');
+  let h = r.names.map((n, k) => `<span class="pl-chip">${esc(n)}${editable ? `<button type="button" data-pa="rmName" data-p="${path}" data-k="${k}" aria-label="${esc(tf('removePerson', {name:n}))}">×</button>` : ''}</span>`).join('');
   if (r.team) h += `<span class="pl-chip team">${esc(r.team)}</span>`;
   for (let i = 0; i < gapOf(r); i++) h += `<span class="pl-chip empty">${t('unfilled')}</span>`;
   return h;
@@ -2565,7 +2566,7 @@ function drawPlanEditor(d) {
   box.innerHTML = `
     <div class="group pl-import"><details ${p.flow.length || p.roles.length ? '' : 'open'}><summary>${t('importText')} <small>${t('importHelp')}</small></summary>
       <div class="help" style="margin:6px 0 8px">${t('importInstructions')}</div>
-      <textarea id="pl-imp" rows="7" placeholder="2026/11/1七會所集中主日聚會流程&#10;0910-0930 會前禱告（201室）&#10;0930-1010 擘餅聚會&#10;…&#10;七會所集中主日擘餅聚會服事配搭&#10;總管：賴泳在、何旭展&#10;…"></textarea>
+      <textarea id="pl-imp" rows="7" placeholder="${esc(t('importExample'))}"></textarea>
       <button type="button" class="btn plain small" data-pa="import" style="margin-top:8px">${t('parseImport')}</button></details></div>
     <div class="group"><h2>${t('meetingSchedule')} <small class="pl-sum">${tf('segments', {n: p.flow.length})}</small></h2>
       ${p.flow.length ? `<label class="pl-switch small"><input type="checkbox" id="pl-chain" ${PLAN_CHAIN ? 'checked' : ''}><i></i>${t('shiftLater')}</label>` : ''}
@@ -2634,7 +2635,7 @@ function bindPlanEditor(d) {
           const last = r.flow[r.flow.length - 1]; setK('end', `${r.date}T${last.end || last.start}`);
           if (typeof drawRemind === 'function' && $('r-help')) drawRemind(d);
         }
-        toast(`解析完成：流程 ${r.flow.length} 段、服事 ${planLeaves(p).length} 項`);
+        toast(tf('parsedPlan', {flow:r.flow.length, roles:planLeaves(p).length}));
         break;
       }
       default: return;
@@ -2658,7 +2659,7 @@ function bindPlanEditor(d) {
       const delta = old ? toMin(nv) - toMin(old) : 0;
       f[k] = nv;
       if (k === 'start' && f.end && old) f.end = fromMin(toMin(f.end) + delta);
-      if (PLAN_CHAIN && delta && i < p.flow.length - 1) { shiftAfter(i, delta); toast(`後面 ${p.flow.length - i - 1} 段已${delta > 0 ? '延後' : '提前'} ${Math.abs(delta)} 分鐘`); }
+      if (PLAN_CHAIN && delta && i < p.flow.length - 1) { shiftAfter(i, delta); toast(tf(delta > 0 ? 'shiftedLater' : 'shiftedEarlier', {n:p.flow.length-i-1, minutes:Math.abs(delta)})); }
       return redraw();
     }
     if (el.dataset.pr === 'count') { getRole(el.dataset.p).count = Math.max(0, Math.min(99, +el.value || 0)); return redraw(); }
@@ -2705,7 +2706,7 @@ function drawPlanPage(r) {
   document.title = ev.title;
   const duties = dutiesOf(ev.plan, me);
   view(`<section class="solo">
-    ${ticket(ev, ev.plan.signup ? `<div class="stub"><span class="notch"></span><a class="fake-btn" style="text-decoration:none" href="${esc(DEMO ? '?demo=member' : liffUrl(ev.id))}">${esc(ev.button || '我要登記')}</a></div>` : '')}
+    ${ticket(ev, ev.plan.signup ? `<div class="stub"><span class="notch"></span><a class="fake-btn" style="text-decoration:none" href="${esc(DEMO ? '?demo=member' : liffUrl(ev.id))}">${esc(ev.button || t('signupNow'))}</a></div>` : '')}
     <div class="pl-mine ${duties.length ? '' : 'none'}"><b>${tf('myService', {name:esc(me || t('me'))})}</b>${duties.length ? `<ul>${duties.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${t('noService')}</p>`}</div>
     ${planViewHtml(ev, me, true)}
     <div class="btn-row"><button class="btn plain" id="pl-copy">${t('copyText')}</button><button class="btn plain" id="fwd">${t('forwardGroups')}</button></div>
@@ -2724,7 +2725,7 @@ function drawPlanPage(r) {
       // 認領成功就把最新的流程配搭圖卡再傳到群組
       if (res.status !== 'already' && res.event) {
         const msg = buildMeetingFlex(res.event);
-        msg.altText = `🙋 ${me} 補位了｜${res.event.title} 最新配搭`.slice(0, 400);
+        msg.altText = tf('serviceClaimedCard', {name:me, event:res.event.title}).slice(0, 400);
         if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.btn-row'));
       }
     }
@@ -2733,10 +2734,11 @@ function drawPlanPage(r) {
 }
 
 /* ---------- 群組裡的聚會圖卡：流程＋服事配搭兩張 ---------- */
+const tr = key => t(key);
 function buildMeetingFlex(ev) {
   const t = themeOf(ev), p = ev.plan;
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
   const flowRows = p.flow.slice(0, 25).map(f => ({ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'text', text: f.start || ' ', size: 'sm', weight: 'bold', color: t.btn, flex: 0 },
@@ -2744,18 +2746,18 @@ function buildMeetingFlex(ev) {
       { type: 'text', text: f.title || ' ', size: 'sm', color: t.ink, wrap: true },
       ...((f.loc || f.person) ? [{ type: 'text', text: [f.loc, resolvePerson(p, f.person)].filter(Boolean).join('・').slice(0, 80), size: 'xs', color: t.muted, wrap: true }] : []) ] } ] }));
   const linkBtn = (label, uri, primary) => ({ type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? t.btn : undefined, height: 'sm', action: { type: 'uri', label, uri } });
-  const fwd = { type: 'button', style: 'link', height: 'sm', color: t.muted, action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) } };
+  const fwd = { type: 'button', style: 'link', height: 'sm', color: t.muted, action: { type: 'uri', label: tr('cardShare'), uri: shareUrl(ev.id) } };
   const flowBubble = {
     type: 'bubble', size: 'mega',
     styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
-      { type: 'text', text: '聚會流程', size: 'xs', color: t.btn, weight: 'bold' },
+      { type: 'text', text: tr('meetingSchedule'), size: 'xs', color: t.btn, weight: 'bold' },
       { type: 'text', text: ev.title, weight: 'bold', size: 'xl', wrap: true, color: t.ink, margin: 'sm' },
       ...(meta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: meta }] : []),
       ...(flowRows.length ? [{ type: 'separator', margin: 'lg', color: t.line }, { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: flowRows }] : []),
       ...(p.flow.length > 25 ? [{ type: 'text', text: `${tf('segments', {n:p.flow.length})}`, size: 'xs', color: t.muted, margin: 'md' }] : []) ] },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px', contents: [
-      ...(p.signup ? [linkBtn(String(ev.button || '我要登記').slice(0, 20), liffUrl(ev.id), true), linkBtn('查看流程與配搭', planUrl(ev.id))] : [linkBtn('查看流程與配搭', planUrl(ev.id), true)]), fwd ] },
+      ...(p.signup ? [linkBtn(String(ev.button || tr('signupNow')).slice(0, 20), liffUrl(ev.id), true), linkBtn(tr('viewSchedule'), planUrl(ev.id))] : [linkBtn(tr('viewSchedule'), planUrl(ev.id), true)]), fwd ] },
   };
   const bubbles = [flowBubble];
   if (p.roles.length) {
@@ -2764,7 +2766,7 @@ function buildMeetingFlex(ev) {
       const v = r.team || r.names.join('、') || r.note || '—', g = gapOf(r);
       return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
         { type: 'text', text: (kid ? '　' : '') + label, size: 'xs', color: t.muted, flex: 2, wrap: true },
-        { type: 'text', text: v.slice(0, 80) + (g ? `（待補${g}）` : ''), size: 'xs', color: g ? '#B03A2E' : t.ink, flex: 3, wrap: true } ] };
+        { type: 'text', text: v.slice(0, 80) + (g ? ` (${tf('needPeople', {n:g})})` : ''), size: 'xs', color: g ? '#B03A2E' : t.ink, flex: 3, wrap: true } ] };
     };
     const rows = [];
     p.roles.forEach(r => {
@@ -2776,17 +2778,17 @@ function buildMeetingFlex(ev) {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
       body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
-        { type: 'text', text: '服事配搭', size: 'xs', color: t.btn, weight: 'bold' },
+        { type: 'text', text: tr('serviceCoordination'), size: 'xs', color: t.btn, weight: 'bold' },
         { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink, margin: 'sm' },
-        { type: 'text', text: `${planLeaves(p).length} 項${gap ? `・待補 ${gap} 位` : '・已排滿'}`, size: 'sm', color: gap ? '#B03A2E' : t.muted, margin: 'sm' },
+        { type: 'text', text: tf('cardServiceCount', {n:planLeaves(p).length, status:gap ? tf('needPeople',{n:gap}) : tr('serviceFilled')}), size: 'sm', color: gap ? '#B03A2E' : t.muted, margin: 'sm' },
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'sm', contents: rows.slice(0, 70) } ] },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '16px', contents: [
-        linkBtn(claimOpen ? '我來補位' : '查看我的服事', planUrl(ev.id), true) ] },
+        linkBtn(claimOpen ? tr('polish35') : tr('cardMyService'), planUrl(ev.id), true) ] },
     });
   }
   const contents = bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles };
-  return { type: 'flex', altText: `【聚會流程】${ev.title}`.slice(0, 400), contents };
+  return { type: 'flex', altText: `${tr('meetingSchedule')}: ${ev.title}`.slice(0, 400), contents };
 }
 
 /* ================= 每週聚會提醒（每個人都能設定） =================
@@ -2938,7 +2940,7 @@ async function sendWeekly(w, digest) {
     b.disabled = false; okSheet();
     WEEKLY_LIST = (await api('weeklySent', { id: w.id })).list;
     drawWeeklyOne(WEEKLY_LIST.find(x => x.id === w.id) || w, digest);
-  } catch (e) { toast('發送失敗：' + e.message); b.disabled = false; }
+  } catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); b.disabled = false; }
 }
 
 /* 填了名字之後，把最新的圖卡再貼回群組：從群組點進來的直接以本人名義貼出；
@@ -2953,11 +2955,11 @@ async function postUpdatedCard(msg) {
 }
 function offerPostButton(msg, anchor) {
   if (!anchor || document.getElementById('post-latest')) return;
-  anchor.insertAdjacentHTML('afterend', `<button class="btn send" id="post-latest" style="margin-top:12px">把最新的圖卡發到群組</button>`);
+  anchor.insertAdjacentHTML('afterend', `<button class="btn send" id="post-latest" style="margin-top:12px">${t('polish33')}</button>`);
   $('post-latest').onclick = async () => {
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-    try { const res = await liff.shareTargetPicker([msg], { isMultiple: true }); if (res) { $('post-latest').remove(); sentSheet({ title: '已發送最新圖卡', actions: [{ label: '完成' }] }); } }
-    catch (e) { toast('發送失敗：' + e.message); }
+    try { const res = await liff.shareTargetPicker([msg], { isMultiple: true }); if (res) { $('post-latest').remove(); sentSheet({ title: t('polish34'), actions: [{ label: t('polish15') }] }); } }
+    catch (e) { toast(tf('sendFailed', {message:translateMessage(e.message)})); }
   };
 }
 
@@ -2974,7 +2976,7 @@ function drawWeeklyClaim(q, r, saved) {
   const open = r.slots.filter(x => !x.value);
   document.title = `${r.content}・${r.md}`;
   view(`<section class="solo">
-    ${ticket({ title: r.content, date: `${r.md}（日）${r.time || ''}`, place: '', desc: r.meeting, theme: 'service' }, `<div class="stub tally"><b>${r.slots.length - open.length}</b><span>${tf('slotCount', {n: r.slots.length})}</span></div>`)}
+    ${ticket({ title: r.content, date: `${r.md}${lang === 'en' ? ' (Sun) ' : '（日）'}${r.time || ''}`, place: '', desc: r.meeting, theme: 'service' }, `<div class="stub tally"><b>${r.slots.length - open.length}</b><span>${tf('slotCount', {n: r.slots.length})}</span></div>`)}
     ${saved ? `<p class="result-msg" style="text-align:center">${tf('weeklySaved', {name: esc(saved)})}</p>` : ''}
     <ol class="wk-slots">
       ${r.slots.map((x, k) => `<li><span class="lb">${x.label ? esc(x.label) : tf('slotNumber', {n: k + 1})}</span>
@@ -2993,10 +2995,10 @@ function drawWeeklyClaim(q, r, saved) {
       // 每填一次就把最新的圖卡再傳出去（填好的名字會出現在卡上，紅字少一格）
       if (res.digest && res.digest.sundays && res.digest.sundays.length) {
         const msg = buildWeeklyFlex(res.digest);
-        msg.altText = `🙋 ${name} 負責 ${r.md} ${r.content}｜最新聚會安排`.slice(0, 400);
+        msg.altText = tf('weeklyClaimedCard', {name, date:r.md, content:r.content}).slice(0, 400);
         if (!(await postUpdatedCard(msg))) offerPostButton(msg, document.querySelector('.wk-slots'));
       } else if (!DEMO && liff.isInClient() && ['group', 'room', 'utou'].includes((liff.getContext() || {}).type)) {
-        liff.sendMessages([{ type: 'text', text: `🙋 ${name} 負責 ${r.md}（日）${r.meeting}・${r.content}` }]).catch(() => {}); // 後端還是舊版時的備案
+        liff.sendMessages([{ type: 'text', text: tf('weeklyClaimedText', {name, date:r.md, meeting:r.meeting, content:r.content}) }]).catch(() => {}); // 後端還是舊版時的備案
       }
     } catch (e) { toast(e.message); b.disabled = false; b.textContent = t('fill'); if (/已經有人/.test(e.message)) weeklyClaimFlow(); }
   });
@@ -3007,7 +3009,7 @@ function buildWeeklyFlex(d) {
   const t = THEMES.service;
   const txt = (text, o = {}) => ({ type: 'text', text: String(text || ' ').slice(0, 120), size: 'sm', color: t.ink, wrap: true, ...o });
   const plain = i => i.people.length ? i.people.join('、')
-    : i.labeled.filter(l => l.value || l.gap).map(l => `${l.label} ${l.value || '待安排'}`).join('；') || (i.gap ? '待安排' : '');
+    : i.labeled.filter(l => l.value || l.gap).map(l => `${l.label} ${l.value || tr('extra38')}`).join('；') || (i.gap ? tr('extra38') : '');
   const bubbles = [];
   // 「修改安排表」：用外部瀏覽器開 Google 試算表（LINE 內建瀏覽器常常沒登入 Google）
   const sheetLink = m => d.config && d.config.sheetId ? `https://docs.google.com/spreadsheets/d/${d.config.sheetId}/edit?openExternalBrowser=1${m.gid !== undefined ? `#gid=${m.gid}` : ''}` : '';
@@ -3021,7 +3023,7 @@ function buildWeeklyFlex(d) {
         txt(m.name, { color: '#FFFFFF', weight: 'bold', size: 'lg', margin: 'sm' }),
         ...(m.span ? [txt(m.span, { color: '#E6F1F2', size: 'xs', margin: 'xs' })] : []) ] },
       ...(sheetLink(m) ? { footer: { type: 'box', layout: 'vertical', paddingAll: '12px', contents: [
-        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看／修改安排表', uri: sheetLink(m) } } ] } } : {}),
+        { type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: tr('viewEditSchedule'), uri: sheetLink(m) } } ] } } : {}),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         ...head.map(i => ({ type: 'box', layout: 'vertical', backgroundColor: '#EAF3F4', cornerRadius: '8px', paddingAll: '8px', contents: [
           txt(i.content, { size: 'xs', color: '#5E7477' }), txt(plain(i) || '—', { weight: 'bold', size: 'md', color: '#1B2A2C' }) ] })),
@@ -3039,9 +3041,9 @@ function buildWeeklyFlex(d) {
             : i.labeled.filter(l => l.value).map(l => who(l.label, [l.value]));
           // 每一個空格各一行紅字，點了就能填名字（寫回試算表）
           const gaps = slots.length && m.gid !== undefined
-            ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}待安排${slots.length > 1 ? `（第 ${k + 1} 位）` : ''}・點我填名字`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
-                action: { type: 'uri', label: '填名字', uri: `https://liff.line.me/${LIFF_ID}?wk=${m.gid}&s=${encodeURIComponent(d.config.id || '')}&md=${encodeURIComponent(s.md)}&row=${i.row}&slot=${sl.r}` } }))
-            : (i.gap ? [txt('待安排', { size: 'xs', color: '#B03A2E', weight: 'bold' })] : []);
+            ? slots.map((sl, k) => txt(`＋ ${sl.label ? sl.label + ' ' : ''}${tr('extra38')}${slots.length > 1 ? ' (' + tf('slotNumber',{n:k+1}) + ')' : ''} · ${tr('enterName')}`, { size: 'xs', color: '#B03A2E', weight: 'bold', decoration: 'underline',
+                action: { type: 'uri', label: tr('enterName'), uri: `https://liff.line.me/${LIFF_ID}?wk=${m.gid}&s=${encodeURIComponent(d.config.id || '')}&md=${encodeURIComponent(s.md)}&row=${i.row}&slot=${sl.r}` } }))
+            : (i.gap ? [txt(tr('extra38'), { size: 'xs', color: '#B03A2E', weight: 'bold' })] : []);
           return { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
             txt(i.time.split(/[~～－-]/)[0], { size: 'xs', color: t.btn, weight: 'bold', flex: 0 }),
             { type: 'box', layout: 'vertical', flex: 1, spacing: 'xs', contents: [
@@ -3051,10 +3053,10 @@ function buildWeeklyFlex(d) {
         }) ] },
     });
   }));
-  if (!bubbles.length) bubbles.push({ type: 'bubble', body: { type: 'box', layout: 'vertical', contents: [txt('這兩週試算表裡沒有安排。')] } });
+  if (!bubbles.length) bubbles.push({ type: 'bubble', body: { type: 'box', layout: 'vertical', contents: [txt(tr('noWeeklySchedule'))] } });
   return {
     type: 'flex',
-    altText: `【聚會提醒】${d.sundays.map(s => s.label).join('、')} 聚會內容與人位`.slice(0, 400),
+    altText: `${tr('extra24')}: ${d.sundays.map(s => s.label).join(', ')}`.slice(0, 400),
     contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles.slice(0, 12) },
   };
 }
@@ -3115,7 +3117,7 @@ function addDemoMeeting() {
 
 /* ================= 發送到群組 ================= */
 /** 發送成功頁：從下方滑出，打勾＋接下來要做什麼（一般 App 分享成功後的做法） */
-function sentSheet({ title = '已發送', sub = '', actions = [] }) {
+function sentSheet({ title = t('polish11'), sub = '', actions = [] }) {
   document.querySelectorAll('.sent-sheet').forEach(x => x.remove());
   const el = document.createElement('div');
   el.className = 'sent-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', title);
@@ -3131,10 +3133,10 @@ const inLineApp = () => !DEMO && liff.isInClient && liff.isInClient();
 async function shareWithSheet(ev, { done, member } = {}) {
   const ok = await share(ev, isClaimListEvent(ev) ? 'roll' : 'event');
   if (ok) sentSheet({
-    title: member ? '已轉傳' : '已發送到群組', sub: ev.title,
+    title: member ? t('polish12') : t('polish13'), sub: ev.title,
     actions: [
-      member && inLineApp() ? { label: '回到聊天室', run: () => liff.closeWindow() } : { label: '完成', run: done },
-      { label: member ? '再轉傳給別人' : '再發到其他群組', run: () => shareWithSheet(ev, { done, member }) },
+      member && inLineApp() ? { label: t('polish14'), run: () => liff.closeWindow() } : { label: t('polish15'), run: done },
+      { label: member ? t('polish16') : t('polish8'), run: () => shareWithSheet(ev, { done, member }) },
     ],
   });
   return ok;
@@ -3146,12 +3148,12 @@ async function share(ev, kind) {
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
     ev = await refreshEvent(ev);
-    const msg = kind === 'roll' ? buildRollFlex(ev, [], '認領名單', '更新了') : ev.plan ? buildMeetingFlex(ev) : buildFlex(ev);
+    const msg = kind === 'roll' ? buildRollFlex(ev, [], t('claimsOverview'), t('updatedVerb')) : ev.plan ? buildMeetingFlex(ev) : buildFlex(ev);
     const res = await liff.shareTargetPicker([msg], { isMultiple: true });
     if (!res) toast('已取消發送');
     return !!res;
   } catch (e) {
-    toast('發送失敗：' + e.message); return false;
+    toast(tf('sendFailed', {message:translateMessage(e.message)})); return false;
   }
 }
 
@@ -3164,15 +3166,15 @@ const flexInfo = (k, v, t) => ({ type: 'box', layout: 'baseline', spacing: 'md',
 const flexPlace = (place, t) => {
   const p = placeInfo(place);
   return { type: 'box', layout: 'baseline', spacing: 'md', contents: [
-    { type: 'text', text: '地點', color: t.muted, size: 'sm', flex: 0 },
+    { type: 'text', text: tr('place'), color: t.muted, size: 'sm', flex: 0 },
     { type: 'text', text: p.name + (p.url ? ' 📍' : ''), wrap: true, color: p.url ? t.btn : t.ink, size: 'sm', flex: 1,
-      ...(p.url ? { decoration: 'underline', action: { type: 'uri', label: '開啟地圖', uri: p.url } } : {}) } ] };
+      ...(p.url ? { decoration: 'underline', action: { type: 'uri', label: tr('cardOpenMap'), uri: p.url } } : {}) } ] };
 };
 /** 說明：一般文字照原樣，網址各自一行、可以點 */
 const flexDesc = (desc, t) => {
   const parts = splitLinks(desc).map(p => p.url ? p : { text: p.text.replace(/^\s*\n|\n\s*$/g, '') }).filter(p => p.url || p.text.trim());
   const items = parts.map(p => p.url
-    ? { type: 'text', text: '🔗 ' + shortUrl(p.url), size: 'sm', color: t.btn, decoration: 'underline', wrap: true, action: { type: 'uri', label: '開啟連結', uri: p.url } }
+    ? { type: 'text', text: '🔗 ' + shortUrl(p.url), size: 'sm', color: t.btn, decoration: 'underline', wrap: true, action: { type: 'uri', label: tr('cardOpenLink'), uri: p.url } }
     : { type: 'text', text: p.text.trim(), size: 'sm', color: t.muted, wrap: true });
   return items.length === 1 ? { ...items[0], margin: 'lg' } : { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'xs', contents: items };
 };
@@ -3184,33 +3186,33 @@ const flexButton = (label, ev, opts = {}) => { const t = themeOf(ev); return { t
       action: { type: 'uri', label: String(label).slice(0, 20), uri: liffUrl(ev.id) } } ] },
   // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結；接龍卡帶 roll=1，轉傳時仍用認領名單卡
   { type: 'button', style: 'link', height: 'sm', color: t.muted, margin: 'sm',
-    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
+    action: { type: 'uri', label: tr('cardShare'), uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
 
 function buildFlex(ev) {
   const t = themeOf(ev);
   const body = [{ type: 'text', text: ev.title, weight: 'bold', size: 'xl', wrap: true, color: t.ink }];
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
-  if (+ev.capacity) meta.push(flexInfo('名額', ev.capacity + ' 人', t));
-  if (shortTime(ev.deadline)) meta.push(flexInfo('截止', shortTime(ev.deadline), t));
+  if (+ev.capacity) meta.push(flexInfo(tr('slots'), ev.capacity + ' ' + tr('people'), t));
+  if (shortTime(ev.deadline)) meta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
   if (meta.length) body.push({ type: 'box', layout: 'vertical', margin: 'lg', spacing: 'sm', contents: meta });
   if (ev.desc) {
     const cd = cardDesc(ev.desc);
     body.push(flexDesc(cd.text, t));
-    if (cd.cut) body.push({ type: 'text', text: '看完整說明 ›', size: 'sm', color: t.btn, weight: 'bold', margin: 'sm', action: { type: 'uri', label: '看完整說明', uri: liffUrl(ev.id) } });
+    if (cd.cut) body.push({ type: 'text', text: tr('fullDescription'), size: 'sm', color: t.btn, weight: 'bold', margin: 'sm', action: { type: 'uri', label: tr('cardReadMore'), uri: liffUrl(ev.id) } });
   }
 
   const bubble = {
     type: 'bubble',
     styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
     body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: body },
-    footer: flexButton(ev.button || '我要登記', ev),
+    footer: flexButton(ev.button || tr('signupNow'), ev),
   };
   if (isHttps(ev.image)) {
     bubble.hero = { type: 'image', url: ev.image, size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action: { type: 'uri', uri: liffUrl(ev.id) } };
   }
-  return { type: 'flex', altText: `【登記】${ev.title}`.slice(0, 400), contents: bubble };
+  return { type: 'flex', altText: `${tr('cardSignupTitle')}: ${ev.title}`.slice(0, 400), contents: bubble };
 }
 
 /** 提醒卡：上方色帶寫「明天 18:00 開始」，下面是時間地點與目前人數 */
@@ -3218,28 +3220,28 @@ function buildRemindFlex(ev) {
   const t = themeOf(ev);
   const when = untilText(ev);
   const meta = [];
-  if (ev.date) meta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) meta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) meta.push(flexPlace(ev.place, t));
   const dl = (ev.deadline || '').replace(' ', 'T');
-  if (dl && new Date(dl) > new Date()) meta.push(flexInfo('截止', shortTime(ev.deadline), t));
-  const count = `${headcount(ev)}${ev.capacity ? `／名額 ${ev.capacity}` : ''}`;
+  if (dl && new Date(dl) > new Date()) meta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
+  const count = `${headcount(ev)}${ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : ''}`;
   const open = ev.state === 'open' || !ev.state;
   return {
     type: 'flex',
-    altText: `⏰ 提醒：「${ev.title}」${when}`.slice(0, 400),
+    altText: `⏰ ${tr('reminderTitle')}: ${ev.title} ${when}`.slice(0, 400),
     contents: {
       type: 'bubble',
       styles: { header: { backgroundColor: t.btn }, body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
       header: { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [
-        { type: 'text', text: '⏰ 活動提醒', size: 'sm', color: t.notch, weight: 'bold' },
+        { type: 'text', text: tr('cardReminder'), size: 'sm', color: t.notch, weight: 'bold' },
         { type: 'text', text: when, size: 'xl', color: '#FFFFFF', weight: 'bold', margin: 'sm', wrap: true } ] },
       body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
         { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
         ...(meta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: meta }] : []),
         ...(ev.plan && !ev.plan.signup ? [] : [{ type: 'text', text: count, size: 'sm', color: t.muted, margin: 'md' }]) ] },
-      footer: ev.plan && !ev.plan.signup ? { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'primary', color: t.btn, height: 'sm', action: { type: 'uri', label: '查看流程與配搭', uri: planUrl(ev.id) } }] }
-        : open ? flexButton('還沒登記？按這裡', ev)
-        : { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '查看名單', uri: liffUrl(ev.id) } }] },
+      footer: ev.plan && !ev.plan.signup ? { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'primary', color: t.btn, height: 'sm', action: { type: 'uri', label: tr('viewSchedule'), uri: planUrl(ev.id) } }] }
+        : open ? flexButton(tr('cardSignup'), ev)
+        : { type: 'box', layout: 'vertical', paddingAll: '16px', contents: [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: tr('cardViewList'), uri: liffUrl(ev.id) } }] },
     },
   };
 }
@@ -3279,9 +3281,9 @@ const claimSlotsOf = ev => (ev.questions || []).map((q, i) => qOpts(q).length ? 
 function claimRollCount(ev, names) {
   const people = ev.count || (names || []).length || 0;
   const claimed = claimSlotsOf(ev).filter(s => s.names.length).length;
-  const cap = ev.capacity ? `／名額 ${ev.capacity}` : '';
-  if (!people && !claimed) return `目前還沒有人認領${cap}`;
-  return `目前 ${people} 人登記，已認領 ${claimed} 個時段${cap}`;
+  const cap = ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : '';
+  if (!people && !claimed) return `${tr('claimedNone')}${cap}`;
+  return tf('claimRollSummary',{people,claimed,cap});
 }
 
 function claimRollSections(ev, t, maxPer) {
@@ -3289,19 +3291,19 @@ function claimRollSections(ev, t, maxPer) {
     const n = s.names.length;
     const shown = s.names.slice(0, maxPer).map(x => String(x).slice(0, 40));
     const lines = n
-      ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [`…等 ${n} 人`] : [])
-      : ['（尚無）'];
+      ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [tf('cardMorePeople',{n})] : [])
+      : [tr('cardNone')];
     return {
       type: 'box', layout: 'vertical', spacing: 'xs', margin: idx ? 'lg' : 'none',
       contents: [
-        { type: 'text', text: (s.title || '（未命名）').slice(0, 80), weight: 'bold', size: 'md', color: t.ink, wrap: true },
+        { type: 'text', text: (s.title || tr('unnamed')).slice(0, 80), weight: 'bold', size: 'md', color: t.ink, wrap: true },
         { type: 'text', text: lines.join('\n'), size: 'md', color: n ? t.ink : t.muted, wrap: true },
       ],
     };
   });
 }
 
-function buildRollFlex(ev, names, who, verb = '登記了') {
+function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
   const t = themeOf(ev);
   if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
   const n = names.length;
@@ -3309,16 +3311,16 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
   const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
     { type: 'text', text: `${i + 1}.`, size: 'md', weight: 'bold', color: t.btn, flex: 1, align: 'end' },
     { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
-  if (n > MAX) rows.push({ type: 'text', text: `…還有 ${n - MAX} 人`, size: 'sm', color: t.muted, margin: 'md' });
+  if (n > MAX) rows.push({ type: 'text', text: tf('cardRemaining',{n:n-MAX}), size: 'sm', color: t.muted, margin: 'md' });
   // 時間、地點也放在接龍卡上，不用再滑上去找原本的圖卡
   const rollMeta = [];
-  if (ev.date) rollMeta.push(flexInfo('時間', ev.date, t));
+  if (ev.date) rollMeta.push(flexInfo(tr('time'), ev.date, t));
   if (ev.place) rollMeta.push(flexPlace(ev.place, t));
-  if (shortTime(ev.deadline)) rollMeta.push(flexInfo('截止', shortTime(ev.deadline), t));
-  const count = `${headcount(ev, n)}${ev.capacity ? `／名額 ${ev.capacity}` : ''}`;
+  if (shortTime(ev.deadline)) rollMeta.push(flexInfo(tr('deadlineShort'), shortTime(ev.deadline), t));
+  const count = `${headcount(ev, n)}${ev.capacity ? ` / ${tr('slots')} ${ev.capacity}` : ''}`;
   return {
     type: 'flex',
-    altText: `${who} ${verb}「${ev.title}」，${count}`.slice(0, 400),
+    altText: `${who} ${verb} ${ev.title} · ${count}`.slice(0, 400),
     contents: {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
@@ -3329,7 +3331,7 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: rows.length ? rows : [{ type: 'text', text: '—', color: t.muted }] },
       ] },
-      footer: flexButton('我也要登記', ev, { roll: true }),
+      footer: flexButton(tr('cardSignupToo'), ev, { roll: true }),
     },
   };
 }
@@ -3342,16 +3344,16 @@ function buildClaimRollFlex(ev, names, who, verb, t) {
     { type: 'text', text: k, color: t.muted, size: 'md', flex: 0 },
     { type: 'text', text: String(v), wrap: true, color: extra.color || t.ink, size: 'md', flex: 1, ...extra } ] });
   const rollMeta = [];
-  if (ev.date) rollMeta.push(metaItem('時間', ev.date));
+  if (ev.date) rollMeta.push(metaItem(tr('time'), ev.date));
   if (ev.place) {
     const p = placeInfo(ev.place);
-    rollMeta.push(metaItem('地點', p.name + (p.url ? ' 📍' : ''), p.url ? { color: t.btn, decoration: 'underline', action: { type: 'uri', label: '開啟地圖', uri: p.url } } : {}));
+    rollMeta.push(metaItem(tr('place'), p.name + (p.url ? ' 📍' : ''), p.url ? { color: t.btn, decoration: 'underline', action: { type: 'uri', label: tr('cardOpenMap'), uri: p.url } } : {}));
   }
-  if (shortTime(ev.deadline)) rollMeta.push(metaItem('截止', shortTime(ev.deadline)));
+  if (shortTime(ev.deadline)) rollMeta.push(metaItem(tr('deadlineShort'), shortTime(ev.deadline)));
   let maxPer = 12;
   const make = () => ({
     type: 'flex',
-    altText: `${who} ${verb}「${ev.title}」，${count}`.slice(0, 400),
+    altText: `${who} ${verb} ${ev.title} · ${count}`.slice(0, 400),
     contents: {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
@@ -3362,7 +3364,7 @@ function buildClaimRollFlex(ev, names, who, verb, t) {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
       ] },
-      footer: flexButton('我也要登記', ev, { roll: true }),
+      footer: flexButton(tr('cardSignupToo'), ev, { roll: true }),
     },
   });
   let msg = make();
