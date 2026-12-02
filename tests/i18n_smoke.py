@@ -63,6 +63,26 @@ with sync_playwright() as p:
   page.reload(wait_until='domcontentloaded');page.wait_for_timeout(1000)
   print('persisted:',page.locator('html').get_attribute('lang'))
   page.close()
+ # Weekly setup and personal information interface, excluding spreadsheet and member data.
+ page=b.new_page(locale='en-US',viewport={'width':390,'height':900})
+ page.goto(f'http://127.0.0.1:{server.server_port}/?demo&notour=1',wait_until='domcontentloaded')
+ page.locator('[data-tab=sent]').click()
+ page.locator('#weekly-entry').click()
+ page.locator('#wk-url').wait_for()
+ for selector in ('.subbar', '#wk > .help', '#wk label', '#wk-check'):
+  assert not re.search('[\u4e00-\u9fff]', page.locator(selector).first.inner_text()), f'{selector} is untranslated'
+ page.locator('#wk-url').fill('https://example.com/sheet')
+ page.locator('#wk-check').click()
+ page.locator('#wk-add-save').wait_for()
+ for selector in ('#wk-add-save', '#wk-add-cancel', '.wk-when'):
+  assert not re.search('[\u4e00-\u9fff]',page.locator(selector).inner_text()), f'{selector} is untranslated'
+ assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
+ page.goto(f'http://127.0.0.1:{server.server_port}/?demo&mydata&notour=1',wait_until='domcontentloaded')
+ page.locator('#md-del').wait_for()
+ for selector in ('#md-del', '.mydata dt'):
+  for node in page.locator(selector).all():
+   assert not re.search('[\u4e00-\u9fff]',node.inner_text()), f'{selector} is untranslated'
+ page.close()
  # The result stamp is interface copy, rather than an event or attendee value.
  page=b.new_page(locale='en-US', viewport={'width':390,'height':900})
  page.goto(f'http://127.0.0.1:{server.server_port}/?demo=already&notour=1',wait_until='domcontentloaded')
