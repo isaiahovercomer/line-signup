@@ -190,6 +190,16 @@
   .q-type button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 700; }
   .q-opts { width: 100%; margin-top: 8px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 11px 14px; font-size: 16px; }
   .q-opts:focus { outline: none; border-color: var(--ink); }
+  .claim-names { margin-top: 8px; }
+  .claim-names .lab, .claim-block .lab { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+  .claim-list { margin: 0; padding-left: 1.25em; font-size: 14px; }
+  .claim-list li { margin: 2px 0; }
+  .claim-empty { font-size: 13px; color: var(--ink-2); }
+  .claim-board { margin: 16px 0 8px; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 16px; padding: 14px 16px; }
+  .claim-board h2 { margin: 0 0 10px; font-size: 16px; }
+  .claim-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .claim-block:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+  .claim-block h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
   .field select { width: 100%; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px 14px; font-size: 16px; min-height: 50px; color: var(--ink); appearance: none;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
     background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
@@ -671,7 +681,9 @@ function demoEvent(e) {
   else if (e.deadline && new Date(e.deadline.replace(' ', 'T')) < new Date('2026-11-06T08:00')) state = 'ended';
   else if (e.capacity && count >= e.capacity) state = 'full';
   const guests = guestsFrom(e.questions, (demo.log[e.id] || []).map(r => r[3]));
-  return { mine: true, ...e, count, guests, state };
+  const out = { mine: true, ...e, count, guests, state };
+  if (e.claimList) out.claims = (e.questions || []).map((_, i) => (demo.log[e.id] || []).map(r => String((r[3] || [])[i] || '').trim()).filter(Boolean));
+  return out;
 }
 const demoMembers = () => demo.members.map((m, i) => ({ ...m, row: i + 2 }));
 if (DEMO) window.liff = { isInClient: () => false, closeWindow() {}, isApiAvailable: () => false, getContext: () => null };
@@ -862,8 +874,9 @@ async function forwardFlow(id) {
   const { event } = await api('event', { eventId: id });
   if (!event) throw new Error('找不到這個活動，可能已經被刪除');
   document.title = event.title;
+  const asRoll = PARAMS.has('roll') || isClaimListEvent(event);
   view(`<section class="solo">
-    ${ticket(event, `<div class="result-msg"><p>把這個活動轉傳給其他群組或朋友。</p><p class="muted">可以一次勾選好幾個。</p></div>`)}
+    ${ticket(event, `<div class="result-msg"><p>${asRoll ? '把目前的認領名單轉傳給其他群組或朋友。' : '把這個活動轉傳給其他群組或朋友。'}</p><p class="muted">可以一次勾選好幾個。</p></div>`)}
     <button class="btn send" style="margin-top:18px" id="go">選擇群組或朋友</button>
     ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
     ${myDataLink()}
@@ -912,7 +925,23 @@ function installFlow() {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  addEventListener('load', () => {
+    const markReload = () => {
+      const key = 'sw-reloaded:' + APP_VERSION;
+      try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, '1'); } catch (e) {}
+      return true;
+    };
+    navigator.serviceWorker.register(`sw.js?v=${APP_VERSION}`, { updateViaCache: 'none' })
+      .then(reg => reg.update())
+      .catch(() => {});
+    navigator.serviceWorker.addEventListener('message', ev => {
+      if (!ev.data || ev.data.type !== 'SW_UPDATED') return;
+      if (markReload()) location.reload();
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (markReload()) location.reload();
+    });
+  });
 }
 
 /* ================= 我的個人資料：查看與刪除 ================= */
@@ -970,6 +999,17 @@ function rememberEvent(ev) {
   if (!ev || !ev.id || DEMO) return;
   try { const m = JSON.parse(localStorage.getItem(EV_KEY) || '{}'); delete m[ev.id]; m[ev.id] = ev; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 10)).forEach(x => delete m[x]); localStorage.setItem(EV_KEY, JSON.stringify(m)); } catch (e) {}
 }
+const isClaimListEvent = ev => !!(ev && (ev.claimList || (ev.claims && ev.claims.length)));
+async function refreshEvent(ev) {
+  if (DEMO || !ev || !ev.id) return ev;
+  try {
+    const { event } = await api('event', { eventId: ev.id });
+    if (!event) return ev;
+    const merged = Object.assign({}, ev, event);
+    rememberEvent(merged);
+    return merged;
+  } catch (e) { return ev; }
+}
 function paintPending(ev) {
   if (RESULT_SHOWN) return;
   PENDING_PAINTED = true;
@@ -992,7 +1032,8 @@ function showResult(r, eventId) {
   const done = (stamp, cls, line, sub) => { view(`<section class="solo">
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
         `<div class="stamp land ${cls}" aria-hidden="true">${stamp}</div>`)}
-      <button class="btn plain" style="margin-top:18px" id="fwd">分享給朋友</button>
+      ${claimBoardHtml(ev)}
+      <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? '把認領名單傳給朋友' : '分享給朋友'}</button>
       ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
       ${myDataLink()}
     </section>`);
@@ -1046,8 +1087,9 @@ async function postRoll(ev, names, who, verb = '登記了') {
       const p = await liff.permission.query('chat_message.write').catch(() => null);
       if (p && p.state === 'prompt') await liff.permission.requestAll().catch(() => {});
     }
+    ev = await refreshEvent(ev);
     await liff.sendMessages([buildRollFlex(ev, names, who, verb)]);
-    say('已在聊天室更新登記名單');
+    say('已在聊天室更新認領／登記名單');
     return true;
   } catch (e) {
     say(`名單沒有貼到聊天室（${e.code ? e.code + '：' : ''}${e.message}）。登記本身已完成。`);
@@ -1078,7 +1120,7 @@ function addRepostButton(ev, names, who) {
   const box = document.querySelector('.solo');
   if (!box || !names || !names.length) return;
   const b = document.createElement('button');
-  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = '在群組貼出目前名單';
+  b.className = 'btn send'; b.style.marginTop = '12px'; b.textContent = isClaimListEvent(ev) ? '在群組貼出最新認領名單' : '在群組貼出目前名單';
   b.onclick = async () => { b.disabled = true; const ok = await postRoll(ev, names, who); b.disabled = !!ok; };
   box.insertBefore(b, box.querySelector('.ticket').nextSibling); // 放在「回到聊天室」上面
 }
@@ -1087,9 +1129,29 @@ function addRepostButton(ev, names, who) {
 /** 問題可能是舊格式的文字，或 { q, options }；有 options 就是下拉選單 */
 const qText = q => typeof q === 'string' ? q : (q && q.q) || '';
 const qOpts = q => (q && Array.isArray(q.options)) ? q.options : [];
+const claimNamesUnder = (ev, i) => {
+  if (!ev.claimList || qOpts((ev.questions || [])[i]).length) return '';
+  const names = (ev.claims && ev.claims[i]) || [];
+  const body = names.length
+    ? `<ul class="claim-list">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    : `<div class="claim-empty">目前還沒有人認領</div>`;
+  return `<div class="claim-names"><div class="lab">已認領（${names.length}）</div>${body}</div>`;
+};
+const claimBoardHtml = ev => {
+  if (!ev.claimList) return '';
+  const items = (ev.questions || []).map((q, i) => {
+    if (qOpts(q).length) return '';
+    const names = (ev.claims && ev.claims[i]) || [];
+    const body = names.length
+      ? `<ul class="claim-list">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+      : `<div class="claim-empty">目前還沒有人認領</div>`;
+    return `<div class="claim-block"><h3>${esc(qText(q))}</h3><div class="lab">已認領（${names.length}）</div>${body}</div>`;
+  }).filter(Boolean).join('');
+  return items ? `<div class="claim-board"><h2>認領一覽</h2>${items}</div>` : '';
+};
 const questionFields = ev => (ev.questions || []).map((q, i) => qOpts(q).length
   ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">請選擇</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
-  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="選填"></label>`).join('');
+  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="${ev.claimList ? '填入認領的名字，不參加可留空' : '選填'}">${claimNamesUnder(ev, i)}</label>`).join('');
 const collectAnswers = ev => (ev.questions || []).map((q, i) => (document.querySelector(`[data-ans="${i}"]`) || {}).value || '');
 
 function bindForm(eventId, ev, warn = '') {
@@ -1133,7 +1195,7 @@ function answerForm(eventId, ev, name, current) {
   view(`<section class="solo">
     ${ticket(ev, `<div class="result-msg">
         <p><b>${esc(name)}，${editing ? '修改你的回答' : '登記前請回答'}</b></p>
-        <p class="muted" style="margin-bottom:14px">回答會顯示在群組的接龍名單上。</p>
+        <p class="muted" style="margin-bottom:14px">${ev.claimList ? '在要認領的時段題目下填入名字，已認領的名字會顯示在題目下面。不參加的時段可留空。' : '回答會顯示在群組的接龍名單上。'}</p>
         ${questionFields(ev)}
         <button id="f-go" class="btn send" style="margin-top:6px">${editing ? '儲存回答' : '送出登記'}</button>
       </div>`)}
@@ -1150,7 +1212,7 @@ function answerForm(eventId, ev, name, current) {
 /* ================= 發布者平台 ================= */
 let TEMPLATES = []; // 刪除後保留下來的活動範本
 let ME = null, EVENTS = [], MEMBERS = null, TAB = 'new', ROUTE = { view: 'tabs' };
-const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '我要登記', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null });
+const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '我要登記', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null, claimList: false });
 let draft = blankDraft();
 let editDraft = null;
 
@@ -1247,7 +1309,7 @@ const PRESET_QUESTIONS = [
 const splitOptions = t => [...new Set(String(t || '').split(/[,，、;；\n]+/).map(s => s.trim()).filter(Boolean))].slice(0, 60);
 /** 編輯用的問題格式：{ q, type: 'text' | 'select', optionsText } */
 const toDraftQuestion = q => ({ q: qText(q), type: qOpts(q).length ? 'select' : 'text', optionsText: qOpts(q).join('、') });
-const MAX_QUESTIONS = 5;
+const MAX_QUESTIONS = 10;
 
 function eventForm(d) {
   const f = (k, label, attrs = '', help = '') => `<label class="field"><span>${label}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
@@ -1307,9 +1369,11 @@ function eventForm(d) {
       <div class="signup-only">${f('button', '按鈕文字', 'maxlength="20"')}</div>
     </div>
     <div class="group signup-only"><h2>登記時要問的問題</h2>
-      <div class="help" style="margin:-4px 0 10px">選填。回答會跟名字一起顯示在接龍名單，例如「林剛強，10大區」。</div>
+      <div class="help" style="margin:-4px 0 10px">選填。回答會跟名字一起顯示在接龍名單，例如「林剛強，10大區」。最多 ${MAX_QUESTIONS} 題。</div>
       <div id="q-list"></div>
       <div class="chips" id="q-chips"></div>
+      <label class="pl-switch" id="claim-list-row"><input type="checkbox" id="claim-list" ${d.claimList ? 'checked' : ''}><i></i>認領表模式（公開各題已填的名字）</label>
+      <div class="help">打開後，填寫頁會在每個自由填寫題下面列出大家填的名字（不會顯示電話）。適合時段認領。</div>
     </div>`;
 }
 
@@ -1328,6 +1392,8 @@ function bindEventForm(d) {
   document.querySelectorAll('[data-tone]').forEach(b => b.onclick = () => setTone(b.dataset.tone));
   $('tone-random').onclick = () => setTone(randomTheme(d.theme));
   drawQuestions(d);
+  const claimEl = $('claim-list');
+  if (claimEl) claimEl.onchange = () => { d.claimList = claimEl.checked; };
   document.querySelectorAll('[data-rh]').forEach(b => b.onclick = () => {
     const h = +b.dataset.rh;
     d.remind = (d.remind || []).includes(h) ? d.remind.filter(x => x !== h) : [...(d.remind || []), h];
@@ -1452,7 +1518,7 @@ function drawQuestions(d) {
   const list = $('q-list'), chips = $('q-chips');
   list.innerHTML = d.questions.map((q, i) => `
     <div class="q-card">
-      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="40" placeholder="輸入問題">
+      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="80" placeholder="輸入問題">
         <button type="button" class="q-del" data-qdel="${i}" aria-label="刪除這個問題">×</button></div>
       <div class="q-type" role="group" aria-label="回答方式">
         <button type="button" data-qtype="${i}" data-t="text" aria-pressed="${q.type !== 'select'}">自由填寫</button>
@@ -1597,6 +1663,7 @@ function bindTemplates() {
       questions: (e.questions || []).map(toDraftQuestion),
       theme: e.theme || 'classic',
       kind: e.plan ? 'meeting' : 'simple', plan: e.plan ? planForEdit(e.plan) : null,
+      claimList: !!e.claimList,
     };
     render();
     const start = document.querySelector('[data-k=start]');
@@ -1952,6 +2019,7 @@ function renderEdit(id) {
     theme: ev.theme || 'classic',
     remind: ev.remind || [],
     kind: ev.plan ? 'meeting' : 'simple', plan: ev.plan ? planForEdit(ev.plan) : null,
+    claimList: !!ev.claimList,
   };
   view(`
     <div class="subbar"><button class="back" id="back">‹ 取消</button><h1>編輯活動</h1><span></span></div>
@@ -2054,7 +2122,7 @@ function armThen(btn, label, fn) {
    之後加功能時：新步驟標上 since: 新版本號，並把 TOUR_VERSION 加 1。
    看過舊版的人不會重看整套，而是跳出「新功能：○○　看介紹」，只介紹新加的步驟。 */
 const TOUR_KEY = 'signup.tour';
-const TOUR_VERSION = 11; // 11：每週聚會提醒開放給每個人　10：每週主日提醒　9：聚會流程與服事配搭　2：加入圖卡色調　3：我的個人資料　4：安裝到手機桌面　5：從過去的活動套用　6：批次刪除　7：已結束提醒與範本保留　8：活動前提醒
+const TOUR_VERSION = 12; // 12：認領表模式　11：每週聚會提醒開放給每個人　10：每週主日提醒　9：聚會流程與服事配搭　2：加入圖卡色調　3：我的個人資料　4：安裝到手機桌面　5：從過去的活動套用　6：批次刪除　7：已結束提醒與範本保留　8：活動前提醒
 const q1 = sel => document.querySelector(sel);
 const groupOf = sel => { const el = q1(sel); return el && (el.closest('.group') || el.closest('.field')); };
 const TOUR_STEPS = [
@@ -2075,7 +2143,9 @@ const TOUR_STEPS = [
   { since: 1, tab: 'new', target: () => groupOf('.img-pick'), title: '活動圖片',
     text: '按「上傳圖片」直接從手機選照片，會自動縮小後存好；也可以貼圖片網址。' },
   { since: 1, tab: 'new', target: () => q1('#q-chips') && q1('#q-chips').closest('.group'), title: '登記時要問的問題',
-    text: '點「所屬大區」「所屬會所」「我可以預備？」等常用問題；或按「新增問題」自己寫，每題可選自由填寫或下拉選單。回答會跟名字一起出現在接龍名單。' },
+    text: '點「所屬大區」「所屬會所」「我可以預備？」等常用問題；或按「新增問題」自己寫，每題可選自由填寫或下拉選單。最多 10 題。回答會跟名字一起出現在接龍名單。' },
+  { since: 12, tab: 'new', target: () => q1('#claim-list-row'), title: '認領表模式',
+    text: '若活動是認領時段，可打開「認領表模式」。填寫頁會在每個自由填寫題下面列出大家已填的名字，不會顯示電話。' },
   { since: 1, tab: 'new', target: () => q1('#send'), title: '發送到 LINE 群組',
     text: '填好後按這裡，從 LINE 的選單勾選群組或朋友，可以一次發給好幾個。' },
   { since: 1, tab: 'new', target: () => q1('[data-tab=sent]'), title: '已發布的活動',
@@ -3026,7 +3096,7 @@ function sentSheet({ title = '已發送', sub = '', actions = [] }) {
 const inLineApp = () => !DEMO && liff.isInClient && liff.isInClient();
 /** 發送／轉傳後：成功就跳出成功頁；member＝成員轉傳（在 LINE 裡優先「回到聊天室」） */
 async function shareWithSheet(ev, { done, member } = {}) {
-  const ok = await share(ev);
+  const ok = await share(ev, isClaimListEvent(ev) ? 'roll' : 'event');
   if (ok) sentSheet({
     title: member ? '已轉傳' : '已發送到群組', sub: ev.title,
     actions: [
@@ -3037,12 +3107,14 @@ async function shareWithSheet(ev, { done, member } = {}) {
   return ok;
 }
 
-async function share(ev) {
+async function share(ev, kind) {
   if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return true; }
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
-    const res = await liff.shareTargetPicker([ev.plan ? buildMeetingFlex(ev) : buildFlex(ev)], { isMultiple: true });
+    ev = await refreshEvent(ev);
+    const msg = kind === 'roll' ? buildRollFlex(ev, [], '認領名單', '更新了') : ev.plan ? buildMeetingFlex(ev) : buildFlex(ev);
+    const res = await liff.shareTargetPicker([msg], { isMultiple: true });
     if (!res) toast('已取消發送');
     return !!res;
   } catch (e) {
@@ -3072,14 +3144,14 @@ const flexDesc = (desc, t) => {
   return items.length === 1 ? { ...items[0], margin: 'lg' } : { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'xs', contents: items };
 };
 
-const flexButton = (label, ev) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
+const flexButton = (label, ev, opts = {}) => { const t = themeOf(ev); return { type: 'box', layout: 'vertical', paddingAll: '16px', paddingBottom: '8px', contents: [
   { type: 'box', layout: 'horizontal', spacing: 'md', contents: [
     { type: 'box', layout: 'vertical', width: '6px', cornerRadius: '3px', backgroundColor: t.notch, contents: [] },
     { type: 'button', style: 'primary', color: t.btn, height: 'sm', flex: 1,
       action: { type: 'uri', label: String(label).slice(0, 20), uri: liffUrl(ev.id) } } ] },
-  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結
+  // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結；接龍卡帶 roll=1，轉傳時仍用認領名單卡
   { type: 'button', style: 'link', height: 'sm', color: t.muted, margin: 'sm',
-    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) } } ] }; };
+    action: { type: 'uri', label: '轉傳給其他群組或朋友', uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
 
 function buildFlex(ev) {
   const t = themeOf(ev);
@@ -3165,8 +3237,40 @@ const hasGuests = ev => typeof ev.guests === 'number' && ev.guests > 0;
 const totalOf = ev => (ev.count || 0) + (hasGuests(ev) ? ev.guests : 0);
 const headcount = (ev, n = ev.count || 0) => hasGuests(ev) ? `登記 ${n} 人＋同行 ${ev.guests} 位＝共 ${n + ev.guests} 人` : `目前 ${n} 人登記`;
 
+/** 認領表模式的時段題（略過所屬小區等下拉題） */
+const claimSlotsOf = ev => (ev.questions || []).map((q, i) => qOpts(q).length ? null : ({
+  title: qText(q),
+  names: ((ev.claims && ev.claims[i]) || []).map(n => String(n || '').trim()).filter(Boolean),
+})).filter(Boolean);
+
+function claimRollCount(ev, names) {
+  const people = ev.count || (names || []).length || 0;
+  const claimed = claimSlotsOf(ev).filter(s => s.names.length).length;
+  const cap = ev.capacity ? `／名額 ${ev.capacity}` : '';
+  if (!people && !claimed) return `目前還沒有人認領${cap}`;
+  return `目前 ${people} 人登記，已認領 ${claimed} 個時段${cap}`;
+}
+
+function claimRollSections(ev, t, maxPer) {
+  return claimSlotsOf(ev).map((s, idx) => {
+    const n = s.names.length;
+    const shown = s.names.slice(0, maxPer).map(x => String(x).slice(0, 40));
+    const lines = n
+      ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [`…等 ${n} 人`] : [])
+      : ['（尚無）'];
+    return {
+      type: 'box', layout: 'vertical', spacing: 'xs', margin: idx ? 'lg' : 'none',
+      contents: [
+        { type: 'text', text: (s.title || '（未命名）').slice(0, 80), weight: 'bold', size: 'md', color: t.ink, wrap: true },
+        { type: 'text', text: lines.join('\n'), size: 'md', color: n ? t.ink : t.muted, wrap: true },
+      ],
+    };
+  });
+}
+
 function buildRollFlex(ev, names, who, verb = '登記了') {
   const t = themeOf(ev);
+  if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
   const n = names.length;
   const MAX = 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
   const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
@@ -3192,9 +3296,49 @@ function buildRollFlex(ev, names, who, verb = '登記了') {
         { type: 'separator', margin: 'lg', color: t.line },
         { type: 'box', layout: 'vertical', margin: 'lg', spacing: 'md', contents: rows.length ? rows : [{ type: 'text', text: '—', color: t.muted }] },
       ] },
-      footer: flexButton('我也要登記', ev),
+      footer: flexButton('我也要登記', ev, { roll: true }),
     },
   };
+}
+
+/** 認領表模式接龍：逐題列出所有時段，下面是已填的名字；空題標「（尚無）」 */
+function buildClaimRollFlex(ev, names, who, verb, t) {
+  const count = claimRollCount(ev, names);
+  // 時間／地點用 md，方便長者閱讀
+  const metaItem = (k, v, extra = {}) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+    { type: 'text', text: k, color: t.muted, size: 'md', flex: 0 },
+    { type: 'text', text: String(v), wrap: true, color: extra.color || t.ink, size: 'md', flex: 1, ...extra } ] });
+  const rollMeta = [];
+  if (ev.date) rollMeta.push(metaItem('時間', ev.date));
+  if (ev.place) {
+    const p = placeInfo(ev.place);
+    rollMeta.push(metaItem('地點', p.name + (p.url ? ' 📍' : ''), p.url ? { color: t.btn, decoration: 'underline', action: { type: 'uri', label: '開啟地圖', uri: p.url } } : {}));
+  }
+  if (shortTime(ev.deadline)) rollMeta.push(metaItem('截止', shortTime(ev.deadline)));
+  let maxPer = 12;
+  const make = () => ({
+    type: 'flex',
+    altText: `${who} ${verb}「${ev.title}」，${count}`.slice(0, 400),
+    contents: {
+      type: 'bubble', size: 'mega',
+      styles: { body: { backgroundColor: t.paper }, footer: { backgroundColor: t.paper } },
+      body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents: [
+        { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
+        ...(rollMeta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: rollMeta }] : []),
+        { type: 'text', text: count, size: 'md', color: t.muted, margin: 'md', wrap: true },
+        { type: 'separator', margin: 'lg', color: t.line },
+        { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
+      ] },
+      footer: flexButton('我也要登記', ev, { roll: true }),
+    },
+  });
+  let msg = make();
+  // LINE 單張圖卡約 30KB；人多時減少每題顯示的名字
+  while (JSON.stringify(msg).length > 28000 && maxPer > 2) {
+    maxPer = Math.max(2, Math.floor(maxPer / 2));
+    msg = make();
+  }
+  return msg;
 }
 
 main();
