@@ -41,6 +41,20 @@
     --chrome-muted: #3A6848;
     --stamp: #B03A2E;      /* 印章、刪除（磚紅） */
     --shadow: 0 1px 2px rgba(40, 60, 45, .05), 0 8px 24px rgba(40, 60, 45, .08);
+    --color-primary: var(--line);
+    --color-secondary: var(--sky-2);
+    --color-danger: var(--stamp);
+    --color-neutral: var(--ink-2);
+    --radius-control: 12px;
+    --radius-card: 18px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --text-small: 14px;
+    --text-base: 16px;
+    --text-heading: 24px;
     --serif: "Noto Serif TC", "Songti TC", serif;
     --sans: "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
   }
@@ -109,7 +123,8 @@
   .field > span { display: block; font-size: 14px; color: var(--ink-2); margin-bottom: 4px; }
   .field input, .field textarea { width: 100%; background: var(--paper); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px 14px; font-size: 16px; min-height: 50px; }
   .field textarea { min-height: 96px; resize: vertical; }
-  .field input:focus, .field textarea:focus { outline: none; border-color: var(--ink); }
+  .field input:focus, .field textarea:focus { border-color: var(--ink); }
+  .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
   .weekly-entry { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; font: inherit; }
   .weekly-entry .ico { font-size: 22px; }
   .weekly-entry b { display: block; font-size: 15px; }
@@ -197,7 +212,7 @@
   /* ---------- 底部固定按鈕 ---------- */
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--sky) 70%, transparent); z-index: 5; }
   .dock .inner { max-width: 480px; margin: 0 auto; }
-  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .btn { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
   .btn.send { background: var(--line); color: var(--on-line); box-shadow: 0 6px 16px -8px var(--line-dark); }
   .btn.send:active { background: var(--line-dark); }
   .btn.ink { background: var(--ink); color: var(--on-line); }
@@ -537,8 +552,8 @@
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.60.2';
-const APP_DATE = '2026/12/01';
+const APP_VERSION = '1.60.3';
+const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
