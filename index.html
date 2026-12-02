@@ -569,7 +569,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.61.0';
+const APP_VERSION = '1.62.0';
 const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1319,7 +1319,7 @@ const toDraftQuestion = q => ({ q: qText(q), type: qOpts(q).length ? 'select' : 
 const MAX_QUESTIONS = 10;
 
 function eventForm(d) {
-  const f = (k, label, attrs = '', help = '') => `<label class="field"><span>${label}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
+  const f = (k, key, attrs = '', help = '') => `<label class="field"><span data-i18n="${key}">${t(key)}</span><input data-k="${k}" value="${esc(d[k])}" ${attrs}>${help ? `<div class="help">${help}</div>` : ''}</label>`;
   return `
     <section class="pv-panel" aria-label="圖卡預覽">
       <div class="pv-label"><span class="tag">圖卡預覽</span><small>群組裡的人會看到這張圖卡</small></div>
@@ -1331,16 +1331,16 @@ function eventForm(d) {
         </div>
       </div>
     </section>
-    <h2 class="form-title">填寫活動資訊</h2>
+    <h2 class="form-title" data-i18n="formTitle">填寫活動資訊</h2>
     ${kindPickHtml(d)}
-    <div class="group"><h2>活動</h2>
-      ${f('title', '活動名稱', 'maxlength="60"')}
+    <div class="group"><h2 data-i18n="event">活動</h2>
+      ${f('title', 'titleLabel', 'maxlength="60"')}
       <div class="row2">
-        ${f('start', '開始時間', 'type="datetime-local"')}
-        ${f('end', '結束時間', 'type="datetime-local"', '選填')}
+        ${f('start', 'start', 'type="datetime-local"')}
+        ${f('end', 'end', 'type="datetime-local"', t('optional'))}
       </div>
-      <label class="field"><span>地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂"></label>
-      <div class="field map-pick"><span>地圖位置 <small>選填</small></span>
+      <label class="field"><span data-i18n="location">地點</span><input id="place-name" value="${esc(String(d.place || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim())}" placeholder="例如：一會所大會堂"></label>
+      <div class="field map-pick"><span><span data-i18n="mapLocation">地圖位置</span> <small data-i18n="optional">選填</small></span>
         <div class="map-row">
           <input id="place-url" type="url" inputmode="url" value="${esc((String(d.place || '').match(URL_RE) || [''])[0])}" placeholder="貼上 Google 地圖的分享連結">
           <button type="button" class="btn plain small" id="map-open">到 Google 地圖找</button>
@@ -1349,33 +1349,33 @@ function eventForm(d) {
       </div>
     </div>
     <div id="plan-box" hidden></div>
-    <div class="group signup-only"><h2>名額與截止</h2>
+    <div class="group signup-only"><h2 data-i18n="capacitySection">名額與截止</h2>
       <div class="row2">
-        ${f('capacity', '人數上限', 'type="number" inputmode="numeric" min="0" placeholder="不限"')}
-        ${f('deadline', '登記截止', 'type="datetime-local"')}
+        ${f('capacity', 'capacity', 'type="number" inputmode="numeric" min="0" placeholder="不限"')}
+        ${f('deadline', 'deadline', 'type="datetime-local"')}
       </div>
       <div class="help">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
     </div>
-    <div class="group remind-pick"><h2>活動前提醒</h2>
+    <div class="group remind-pick"><h2 data-i18n="reminders">活動前提醒</h2>
       <div class="r-opts" role="group" aria-label="提醒時段">
         ${REMIND_OPTS.map(([h, label]) => `<button type="button" data-rh="${h}" aria-pressed="${(d.remind || []).includes(h)}">${label}</button>`).join('')}
       </div>
       <div class="help" id="r-help"></div>
       <div id="r-mail"></div>
     </div>
-    <div class="group"><h2>內容</h2>
-      <label class="field"><span>說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
-      <div class="field"><span>圖片</span>
+    <div class="group"><h2 data-i18n="content">內容</h2>
+      <label class="field"><span data-i18n="description">說明</span><textarea data-k="desc" maxlength="${DESC_MAX}" rows="5" placeholder="要帶什麼、怎麼集合、聯絡誰">${esc(d.desc)}</textarea><div class="help desc-help"><span>說明裡的網址會變成可以點的連結。超過 ${DESC_CARD} 字時，圖卡上只放前段，點「看完整說明」看全文。</span><b id="desc-count"></b></div></label>
+      <div class="field"><span data-i18n="image">圖片</span>
         <div class="img-pick">
-          <label class="btn plain small">上傳圖片<input type="file" accept="image/*" id="img-file" hidden></label>
-          <button type="button" class="btn plain small" id="img-clear" ${d.image ? '' : 'hidden'}>移除圖片</button>
+          <label class="btn plain small"><span data-i18n="upload">上傳圖片</span><input type="file" accept="image/*" id="img-file" hidden></label>
+          <button type="button" class="btn plain small" id="img-clear" ${d.image ? '' : 'hidden'} data-i18n="removeImage">移除圖片</button>
           <span class="help" id="img-status"></span>
         </div>
         <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://">
       </div>
-      <div class="signup-only">${f('button', '按鈕文字', 'maxlength="20"')}</div>
+      <div class="signup-only">${f('button', 'buttonText', 'maxlength="20"')}</div>
     </div>
-    <div class="group signup-only"><h2>登記時要問的問題</h2>
+    <div class="group signup-only"><h2 data-i18n="questions">登記時要問的問題</h2>
       <div class="help" style="margin:-4px 0 10px">選填。回答會跟名字一起顯示在接龍名單，例如「林剛強，10大區」。最多 ${MAX_QUESTIONS} 題。</div>
       <div id="q-list"></div>
       <div class="chips" id="q-chips"></div>
@@ -1681,6 +1681,7 @@ function bindTemplates() {
 
 function renderCompose() {
   $('panel').innerHTML = templatesHtml() + eventForm(draft);
+  applyI18n($('panel'));
   bindTemplates();
   bindEventForm(draft);
   $('send').onclick = createAndSend;

@@ -14,6 +14,10 @@ with sync_playwright() as p:
   visible_cjk = bool(re.search('[\u4e00-\u9fff]',page.locator('.form-title').inner_text()))
   print('CJK visible:', visible_cjk)
   assert not visible_cjk, 'English form heading still contains Chinese text'
+  # These are interface regions, excluding event and member data.
+  for selector in ('.tone-head', '.kind-pick', '#r-help', '.page-foot'):
+   text = page.locator(selector).first.inner_text()
+   assert not re.search('[\u4e00-\u9fff]', text), f'{selector} contains untranslated interface text: {text}'
   page.locator('#language-switch').click();page.reload(wait_until='domcontentloaded');page.wait_for_timeout(1000)
   print('persisted:',page.locator('html').get_attribute('lang'))
   page.close()
