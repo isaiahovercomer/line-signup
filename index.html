@@ -564,12 +564,16 @@
 
 <script src="i18n.js"></script>
 <script>
-document.getElementById("language-switch").onclick = () => { lang = lang === "zh" ? "en" : "zh"; try { localStorage.setItem("lang", lang); } catch (_) {} applyI18n(); };
+document.getElementById("language-switch").onclick = () => { lang = lang === "zh" ? "en" : "zh"; try { localStorage.setItem("lang", lang); } catch (_) {} applyI18n();
+  if (typeof ROUTE !== "undefined" && ROUTE.view === "tabs") {
+    if (TAB === "new" && $("pv")) { preview(draft); drawQuestions(draft); }
+    else if (TAB === "sent" && $("panel")) renderSent();
+  } };
 applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.62.0';
+const APP_VERSION = '1.63.0';
 const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -858,10 +862,10 @@ const themeVars = t => `--paper:${t.paper};--line:${t.btn};--marigold:${t.notch}
 
 function ticket(ev, stubHtml, extra = '') {
   const meta = [];
-  if (ev.date) meta.push(`<dt>時間</dt><dd>${esc(ev.date)}</dd>`);
-  if (ev.place) meta.push(`<dt>地點</dt><dd>${placeHtml(ev.place)}</dd>`);
-  if (+ev.capacity) meta.push(`<dt>名額</dt><dd>${+ev.capacity} 人</dd>`);
-  if (shortTime(ev.deadline)) meta.push(`<dt>截止</dt><dd>${shortTime(ev.deadline)}</dd>`);
+  if (ev.date) meta.push(`<dt>${t('time')}</dt><dd>${esc(ev.date)}</dd>`);
+  if (ev.place) meta.push(`<dt>${t('place')}</dt><dd>${placeHtml(ev.place)}</dd>`);
+  if (+ev.capacity) meta.push(`<dt>${t('slots')}</dt><dd>${+ev.capacity} ${t('people')}</dd>`);
+  if (shortTime(ev.deadline)) meta.push(`<dt>${t('deadlineShort')}</dt><dd>${shortTime(ev.deadline)}</dd>`);
   return `<article class="ticket" style="${themeVars(themeOf(ev))}">
     ${extra}
     ${/^(https:|data:image\/)/.test(ev.image || '') ? `<img class="hero" src="${esc(ev.image)}" alt="" onerror="this.remove()">` : ''}
@@ -869,7 +873,7 @@ function ticket(ev, stubHtml, extra = '') {
       <h2 class="title ${ev.title ? '' : 'empty'}">${esc(ev.title || t('cardName'))}</h2>
       ${meta.length ? `<dl>${meta.join('')}</dl>` : ''}
       ${ev.desc ? `<p class="desc">${linkify(ev.desc)}</p>` : ''}
-      ${ev.desc && ev.desc.endsWith('…') && String(ev.desc).length > DESC_CARD * 0.6 ? '<p class="desc more">看完整說明 ›</p>' : ''}
+      ${ev.desc && ev.desc.endsWith('…') && String(ev.desc).length > DESC_CARD * 0.6 ? `<p class="desc more">${t('fullDescription')}</p>` : ''}
     </div>
     <div class="perf" aria-hidden="true"></div>
     ${stubHtml}
@@ -1041,7 +1045,7 @@ function showResult(r, eventId) {
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
         `<div class="stamp land ${cls}" aria-hidden="true">${stamp}</div>`)}
       ${claimBoardHtml(ev)}
-      <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? '把認領名單傳給朋友' : '分享給朋友'}</button>
+      <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? t('shareClaims') : t('shareFriend')}</button>
       ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">回到聊天室</button>` : ''}
       ${myDataLink()}
     </section>`);
@@ -1059,7 +1063,7 @@ function showResult(r, eventId) {
       if ((ev.questions || []).length) addEditAnswersButton(eventId, ev, r.name, r.answers || []);
       addCancelButton(eventId, r.name);
       break;
-    case 'full':        done('額滿', 'ink', '名額已經滿了。', '想候補請直接聯絡主辦人。'); break;
+    case 'full':        done(t('fullStamp'), 'ink', t('fullMessage'), t('fullHelp')); break;
     case 'ended':       done('截止', 'ink', '登記時間已經過了。', '有問題請直接聯絡主辦人。'); break;
     case 'closed':      done('截止', 'ink', '這個活動已經停止登記。', '有問題請直接聯絡主辦人。'); break;
     case 'updated':
@@ -1158,32 +1162,32 @@ const claimBoardHtml = ev => {
   return items ? `<div class="claim-board"><h2>認領一覽</h2>${items}</div>` : '';
 };
 const questionFields = ev => (ev.questions || []).map((q, i) => qOpts(q).length
-  ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">請選擇</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
-  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="${ev.claimList ? '填入認領的名字，不參加可留空' : '選填'}">${claimNamesUnder(ev, i)}</label>`).join('');
+  ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">${t('selectOption')}</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
+  : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="${ev.claimList ? t('claimPlaceholder') : t('optional')}">${claimNamesUnder(ev, i)}</label>`).join('');
 const collectAnswers = ev => (ev.questions || []).map((q, i) => (document.querySelector(`[data-ans="${i}"]`) || {}).value || '');
 
 function bindForm(eventId, ev, warn = '') {
   const hasQ = (ev.questions || []).length > 0;
   view(`<section class="solo">
     ${ticket(ev, `<div class="result-msg">
-        <p><b>第一次登記，請留下姓名和手機</b></p>
-        <p class="muted" style="margin-bottom:14px">姓名和手機只要填這一次，之後按圖卡就直接登記。</p>
+        <p><b>${t('firstSignup')}</b></p>
+        <p class="muted" style="margin-bottom:14px">${t('firstSignupHelp')}</p>
         ${warn ? `<p class="warn" role="alert">${esc(warn)}</p>` : ''}
-        <label class="field"><span>姓名</span><input id="f-name" autocomplete="name"></label>
-        <label class="field"><span>手機</span><input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0912345678"></label>
+        <label class="field"><span>${t('name')}</span><input id="f-name" autocomplete="name"></label>
+        <label class="field"><span>${t('phone')}</span><input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0912345678"></label>
         ${questionFields(ev)}
-        <button id="f-go" class="btn send" style="margin-top:6px">確認並登記</button>
+        <button id="f-go" class="btn send" style="margin-top:6px">${t('confirmSignup')}</button>
       </div>`)}
   </section>`);
   const btn = $('f-go');
   btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = '確認中';
+    btn.disabled = true; btn.textContent = t('confirming');
     try {
       const body = { eventId, name: $('f-name').value, phone: $('f-phone').value };
       if (hasQ) body.answers = collectAnswers(ev);
       showResult(await api('bind', body), eventId);
     } catch (e) {
-      toast(e.message); btn.disabled = false; btn.textContent = '確認並登記';
+      toast(e.message); btn.disabled = false; btn.textContent = t('confirmSignup');
     }
   };
 }
@@ -1220,7 +1224,7 @@ function answerForm(eventId, ev, name, current) {
 /* ================= 發布者平台 ================= */
 let TEMPLATES = []; // 刪除後保留下來的活動範本
 let ME = null, EVENTS = [], MEMBERS = null, TAB = 'new', ROUTE = { view: 'tabs' };
-const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '我要登記', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null, claimList: false });
+const blankDraft = () => ({ title: '', start: '', end: '', date: '', place: '', desc: '', image: '', button: '', capacity: '', deadline: '', questions: [], theme: randomTheme(), remind: [168, 24, 1], kind: 'simple', plan: null, claimList: false });
 let draft = blankDraft();
 let editDraft = null;
 
@@ -1374,7 +1378,7 @@ function eventForm(d) {
         </div>
         <input data-k="image" type="url" inputmode="url" value="${esc(d.image)}" placeholder="或貼上圖片網址 https://" data-i18n-placeholder="imagePlaceholder">
       </div>
-      <div class="signup-only">${f('button', 'buttonText', 'maxlength="20"')}</div>
+      <div class="signup-only">${f('button', 'buttonText', 'maxlength="20" data-i18n-placeholder="signupNow"')}</div>
     </div>
     <div class="group signup-only"><h2 data-i18n="questions">登記時要問的問題</h2>
       <div class="help" style="margin:-4px 0 10px" data-i18n="questionHelp">${t('questionHelp')}</div>
@@ -1479,8 +1483,8 @@ function bindPlace(d) {
     else delete $('map-help').dataset.i18n;
     $('map-help').innerHTML = !urlEl.value.trim()
       ? t('mapDefaultHelp')
-      : m ? `✓ 圖卡上點地點會開這個位置　<a href="${esc(p.url)}" target="_blank" rel="noopener">先看看</a>`
-      : '<span style="color:var(--stamp)">這不是網址，請貼上 Google 地圖「分享」裡的連結</span>';
+      : m ? `✓ ${t('mapValid')}　<a href="${esc(p.url)}" target="_blank" rel="noopener">${t('mapPreview')}</a>`
+      : `<span style="color:var(--stamp)">${t('mapInvalid')}</span>`;
     preview(d);
   };
   nameEl.addEventListener('input', sync);
@@ -1518,9 +1522,9 @@ function untilText(ev) {
 
 const optionsPreview = t => {
   const o = splitOptions(t);
-  if (!o.length) return '至少要填一個選項';
+  if (!o.length) return t('optionRequired');
   const shown = o.length > 8 ? [...o.slice(0, 3), '…', o[o.length - 1]] : o;
-  return `登記的人會看到 ${o.length} 個選項：${shown.map(esc).join('、')}`;
+  return t('optionsShown').replace('{n}', o.length).replace('{options}', shown.map(esc).join('、'));
 };
 
 /** 問題清單：已加的問題可改字、切換回答方式或刪除，下面是常用問題與「新增問題」 */
@@ -1528,19 +1532,19 @@ function drawQuestions(d) {
   const list = $('q-list'), chips = $('q-chips');
   list.innerHTML = d.questions.map((q, i) => `
     <div class="q-card">
-      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="80" placeholder="輸入問題">
-        <button type="button" class="q-del" data-qdel="${i}" aria-label="刪除這個問題">×</button></div>
-      <div class="q-type" role="group" aria-label="回答方式">
-        <button type="button" data-qtype="${i}" data-t="text" aria-pressed="${q.type !== 'select'}">自由填寫</button>
-        <button type="button" data-qtype="${i}" data-t="select" aria-pressed="${q.type === 'select'}">下拉選單</button>
+      <div class="q-row"><input data-q="${i}" value="${esc(q.q)}" maxlength="80" placeholder="${t('questionInput')}">
+        <button type="button" class="q-del" data-qdel="${i}" aria-label="${t('deleteQuestion')}">×</button></div>
+      <div class="q-type" role="group" aria-label="${t('answerType')}">
+        <button type="button" data-qtype="${i}" data-t="text" aria-pressed="${q.type !== 'select'}">${t('freeText')}</button>
+        <button type="button" data-qtype="${i}" data-t="select" aria-pressed="${q.type === 'select'}">${t('dropdown')}</button>
       </div>
-      ${q.type === 'select' ? `<input class="q-opts" data-qopts="${i}" value="${esc(q.optionsText || '')}" placeholder="選項，用頓號分開，例如：北區、中區、南區">
+      ${q.type === 'select' ? `<input class="q-opts" data-qopts="${i}" value="${esc(q.optionsText || '')}" placeholder="${t('questionOptions')}">
         <div class="help" data-qprev="${i}">${optionsPreview(q.optionsText)}</div>` : ''}
     </div>`).join('');
   const room = d.questions.length < MAX_QUESTIONS;
   const unused = PRESET_QUESTIONS.filter(p => !d.questions.some(x => x.q === p.q));
   chips.innerHTML = room ? unused.map((p, n) => `<button type="button" class="chip" data-qpreset="${PRESET_QUESTIONS.indexOf(p)}">＋ <span data-i18n="${['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]}">${esc(t(['questionDistrict', 'questionHall', 'questionPrepare', 'questionGuests', 'questionDiet'][PRESET_QUESTIONS.indexOf(p)]))}</span>${p.type === 'select' ? `<span data-i18n="questionSelect">${t('questionSelect')}</span>` : ''}</button>`).join('')
-    + `<button type="button" class="chip new" data-qnew data-i18n="newQuestion">${t('newQuestion')}</button>` : `<span class="help">最多 ${MAX_QUESTIONS} 個問題</span>`;
+    + `<button type="button" class="chip new" data-qnew data-i18n="newQuestion">${t('newQuestion')}</button>` : `<span class="help">${t('questionLimit').replace('{n}', MAX_QUESTIONS)}</span>`;
   list.querySelectorAll('[data-q]').forEach(el => el.oninput = () => { d.questions[+el.dataset.q].q = el.value; });
   list.querySelectorAll('[data-qopts]').forEach(el => el.oninput = () => {
     d.questions[+el.dataset.qopts].optionsText = el.value;
@@ -1566,18 +1570,18 @@ async function uploadPicked(input, d) {
   input.value = '';
   if (!file) return;
   const status = $('img-status');
-  status.textContent = '上傳中…';
+  status.textContent = t('uploading');
   try {
     const dataUrl = await shrinkImage(file, 1200, 0.85);
     if (DEMO) { d.image = dataUrl; }
     else { d.image = (await api('uploadImage', { data: dataUrl, mime: 'image/jpeg' })).url; }
     document.querySelector('[data-k=image]').value = DEMO ? '' : d.image;
     $('img-clear').hidden = false;
-    status.textContent = '已上傳';
+    status.textContent = t('uploaded');
     preview(d);
   } catch (e) {
     status.textContent = '';
-    toast('上傳失敗：' + e.message);
+    toast(t('uploadFailed') + e.message);
   }
 }
 
@@ -1593,7 +1597,7 @@ function shrinkImage(file, maxW, quality) {
       URL.revokeObjectURL(img.src);
       resolve(c.toDataURL('image/jpeg', quality));
     };
-    img.onerror = () => reject(new Error('無法讀取這張圖片'));
+    img.onerror = () => reject(new Error(t('imageReadFailed')));
     img.src = URL.createObjectURL(file);
   });
 }
@@ -1615,12 +1619,12 @@ function preview(d) {
   const cd = cardDesc(d.desc);
   const meeting = d.kind === 'meeting' && d.plan;
   $('pv').innerHTML = ticket({ ...d, desc: cd.text, title: d.title.trim(), date: fmtRange(d.start, d.end) || d.date, capacity: meeting && !d.plan.signup ? 0 : d.capacity, deadline: meeting && !d.plan.signup ? '' : d.deadline },
-    meeting ? planStubHtml(d) : `<div class="stub"><span class="notch"></span><span class="fake-btn">${esc(d.button.trim() || '我要登記')}</span></div>`);
+    meeting ? planStubHtml(d) : `<div class="stub"><span class="notch"></span><span class="fake-btn">${esc(d.button.trim() || t('signupNow'))}</span></div>`);
 }
 
 const toPayload = d => ({
   ...d,
-  button: d.button.trim() || '我要登記',
+  button: d.button.trim() || t('signupNow'),
   start: (d.start || '').replace('T', ' '), end: (d.end || '').replace('T', ' '), deadline: (d.deadline || '').replace('T', ' '),
   questions: d.questions.filter(q => q.q.trim()).map(q => ({ q: q.q.trim(), options: q.type === 'select' ? splitOptions(q.optionsText) : [] })),
   remind: d.start ? (d.remind || []) : [],

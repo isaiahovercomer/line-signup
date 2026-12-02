@@ -33,11 +33,21 @@ with sync_playwright() as p:
   member_form = page.locator('#add').inner_text()
   assert not re.search('[\u4e00-\u9fff]', member_form), f'Member form contains untranslated interface text: {member_form}'
   page.locator('[data-tab=new]').click()
+  page.locator('[data-k=title]').fill('Draft in progress')
   page.locator('#language-switch').click()
+  assert page.locator('[data-k=title]').input_value() == 'Draft in progress', 'Switching languages lost the draft'
+  assert page.locator('#pv .fake-btn').inner_text() == '我要登記', 'Preview did not update after switching'
+
   assert page.locator('#r-help').inner_text() == '先填開始時間，才能設定提醒。', 'Reminder did not update after switching'
   assert '新增問題' in page.locator('#q-chips').inner_text(), 'Questions did not update after switching'
   page.reload(wait_until='domcontentloaded');page.wait_for_timeout(1000)
   print('persisted:',page.locator('html').get_attribute('lang'))
   page.close()
+ # The result stamp is interface copy, rather than an event or attendee value.
+ page=b.new_page(locale='en-US', viewport={'width':390,'height':900})
+ page.goto(f'http://127.0.0.1:{server.server_port}/?demo=already&notour=1',wait_until='domcontentloaded')
+ page.locator('.stamp').wait_for()
+ assert not re.search('[\u4e00-\u9fff]', page.locator('.stamp').first.inner_text()), 'Signup result stamp is untranslated'
+ page.close()
  b.close()
 server.shutdown()
