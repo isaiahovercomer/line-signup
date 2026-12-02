@@ -22,12 +22,32 @@ with sync_playwright() as p:
   assert not errors, f'Page errors: {errors}'
   assert not re.search('[\u4e00-\u9fff]', page.locator('#pv .fake-btn').inner_text()), 'Default preview button is untranslated'
   assert not re.search('[\u4e00-\u9fff]', page.locator('#app-ver').inner_text()), 'Application version footer is untranslated'
+  page.locator('#help').click()
+  page.locator('.tour-bubble').wait_for()
+  assert not re.search('[\u4e00-\u9fff]', page.locator('.tour-bubble').inner_text()), 'English tutorial contains untranslated interface text'
+  page.locator('.tour-skip').click()
+  page.locator('[data-kind=meeting]').click()
+  assert not re.search('[\u4e00-\u9fff]', page.locator('#plan-box').inner_text()), 'Meeting editor contains untranslated interface text'
+  page.locator('[data-pa=addFlow]').click()
+  assert not re.search('[\u4e00-\u9fff]', page.locator('#plan-box').inner_text()), 'Meeting segment controls contain untranslated interface text'
+  page.locator('[data-pa=addRole]').click()
+  assert not re.search('[\u4e00-\u9fff]', page.locator('#plan-box').inner_text()), 'Service controls contain untranslated interface text'
+  page.locator('[data-kind=simple]').click()
   page.locator('[data-tab=sent]').click()
+  for selector in ('.weekly-entry', '.stub-card .state', '.stub-card .count'):
+   for node in page.locator(selector).all():
+    assert not re.search('[\u4e00-\u9fff]', node.inner_text()), f'{selector} contains untranslated interface text: {node.inner_text()}'
   cleanup = page.locator('.cleanup').first.locator('b, button').all_inner_texts()
   cleanup = ' '.join(cleanup)
   assert not re.search('[\u4e00-\u9fff]', cleanup), f'Published notices contain untranslated interface text: {cleanup}'
   sent_controls = page.locator('.list-head').inner_text()
   assert not re.search('[\u4e00-\u9fff]', sent_controls), f'Published controls contain untranslated interface text: {sent_controls}'
+  page.locator('[data-open]').first.click()
+  page.locator('#edit').wait_for()
+  for selector in ('.subbar', '.btn-row', '.roll-head', '.stat .meta'):
+   for node in page.locator(selector).all():
+    assert not re.search('[\u4e00-\u9fff]', node.inner_text()), f'{selector} contains untranslated interface text: {node.inner_text()}'
+  page.locator('#back').click()
   page.locator('[data-tab=members]').click()
   page.locator('#add').wait_for()
   member_form = page.locator('#add').inner_text()
@@ -48,6 +68,18 @@ with sync_playwright() as p:
  page.goto(f'http://127.0.0.1:{server.server_port}/?demo=already&notour=1',wait_until='domcontentloaded')
  page.locator('.stamp').wait_for()
  assert not re.search('[\u4e00-\u9fff]', page.locator('.stamp').first.inner_text()), 'Signup result stamp is untranslated'
+ page.locator('#language-switch').click()
+ assert page.locator('html').get_attribute('lang') == 'zh-Hant'
+ assert page.locator('.stamp').first.inner_text() == '已登記'
+ page.locator('#language-switch').click()
+ assert page.locator('.stamp').first.inner_text() == 'Signed up'
+ page.close()
+ page=b.new_page(locale='en-US', viewport={'width':390,'height':900})
+ page.goto(f'http://127.0.0.1:{server.server_port}/?demo=wk&notour=1', wait_until='domcontentloaded')
+ page.locator('.wk-slots').wait_for()
+ for selector in ('.wk-slots', '.solo > .help'):
+  assert not re.search('[\u4e00-\u9fff]', page.locator(selector).inner_text()), f'{selector} remains untranslated'
+ assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
  page.close()
  b.close()
 server.shutdown()
