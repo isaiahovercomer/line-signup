@@ -72,7 +72,15 @@ const BACKEND_EN = {
   '這份試算表裏找不到日期列。每個分頁上方要有一列日期，例如 11/29、12/6': 'No date row was found. Add a row of dates such as 11/29 and 12/6 near the top of each sheet.',
   '登入已過期，正在重新登入': 'Your session expired. Signing in again.'
 };
-function translateMessage(message) { const value = String(message ?? ''); return lang === 'en' ? (BACKEND_EN[value] || BACKEND_EN[value.replace(/裡/g, '裏').replace(/什麼/g, '甚麼')] || value) : value; }
+function translateMessage(message) {
+  const value = String(message ?? '');
+  if (lang !== 'en') return value;
+  const occupied = '這一格剛剛已經有人填了：';
+  if (value.startsWith(occupied)) return 'This place was just filled: ' + value.slice(occupied.length);
+  const auth = 'LINE 身分驗證失敗：';
+  if (value.startsWith(auth)) return 'LINE authentication failed: ' + value.slice(auth.length);
+  return BACKEND_EN[value] || BACKEND_EN[value.replace(/裡/g, '裏').replace(/什麼/g, '甚麼')] || value;
+}
 
 Object.assign(I18N.zh, { stateOpen: '登記中', stateFull: '已額滿', stateEnded: '已截止', stateClosed: '已停止', weeklyReminders: '每週聚會提醒', weeklyEntryHelp: '貼上聚會安排試算表，自動整理接下來的內容和人位', weeklyConfigured: '已設定 {n} 份聚會安排表・{when}提醒你', noPublished: '還沒有發布過活動。', createFirst: '建立第一個活動', meetingBadge: '聚會', noTime: '未填時間', createdBy: '由 {name} 建立', eventEnded: '活動已結束', reminderDue: '該發提醒', serviceNeeded: '服事待補', serviceFilled: '服事排滿', countUnit: '人登記', capacityUnit: '／{n} 人', totalUnit: '共 {n} 人', bulkDelete: '刪除所選活動（{n}）' });
 Object.assign(I18N.en, { stateOpen: 'Open', stateFull: 'Full', stateEnded: 'Deadline passed', stateClosed: 'Closed', weeklyReminders: 'Weekly meeting reminders', weeklyEntryHelp: 'Add a meeting schedule spreadsheet to organize upcoming meetings and service.', weeklyConfigured: '{n} schedules configured · reminders {when}', noPublished: 'No events have been published yet.', createFirst: 'Create your first event', meetingBadge: 'Meeting', noTime: 'No time set', createdBy: 'Created by {name}', eventEnded: 'Event ended', reminderDue: 'Reminder due', serviceNeeded: 'Service needed', serviceFilled: 'Service filled', countUnit: 'signed up', capacityUnit: '/ {n} people', totalUnit: '{n} people total', bulkDelete: 'Delete selected events ({n})' });

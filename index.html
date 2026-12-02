@@ -578,7 +578,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.3';
+const APP_VERSION = '1.63.4';
 const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1917,7 +1917,7 @@ function drawDetail(d, keepScroll) {
     catch (e) { toast(e.message); $('toggle').disabled = false; }
   };
   if ($('copy')) $('copy').onclick = () => copyText(
-    `${ev.title}\n登記 ${list.length} 人${ev.capacity ? `／上限 ${ev.capacity}` : ''}\n` + list.map((a, n) => `${n + 1}. ${[a.name].concat((a.answers || []).filter(Boolean)).join('，')}`).join('\n'),
+    `${ev.title}\n${tf('countRegistered',{n:list.length})}${ev.capacity ? ` / ${t('slots')} ${ev.capacity}` : ''}\n` + list.map((a, n) => `${n + 1}. ${[a.name].concat((a.answers || []).filter(Boolean)).join('，')}`).join('\n'),
     '已複製名單');
   if (keepScroll) window.scrollTo(0, y);
 }
@@ -2464,16 +2464,16 @@ function parsePlanText(txt) {
 function planText(ev) {
   const p = ev.plan; if (!p) return '';
   let t = `${ev.date || ''} ${ev.title}\n`.trimStart();
-  if (ev.place) t += `地點：${placeInfo(ev.place).name}\n`;
-  t += '\n【聚會流程】\n';
+  if (ev.place) t += `${tr('place')}: ${placeInfo(ev.place).name}\n`;
+  t += `\n【${tr('meetingSchedule')}】\n`;
   p.flow.forEach(f => {
     const extra = [f.loc, f.person].filter(Boolean).join('，');
     t += `${f.start.replace(':', '')}${f.end ? '-' + f.end.replace(':', '') : ''} ${f.title}${extra ? `（${extra}）` : ''}\n`;
     f.subs.forEach(s => { t += `　${s.text}${s.person ? '：' + s.person : ''}\n`; });
   });
   if (p.roles.length) {
-    t += '\n【服事配搭】\n';
-    const line = (r, ind) => { let v = r.team || r.names.join('、'); const g = gapOf(r); if (g) v += (v ? '、' : '') + `（待補${g}位）`; return `${ind}${r.name}：${v}${r.note ? (v ? '；' : '') + r.note : ''}\n`; };
+    t += `\n【${tr('serviceCoordination')}】\n`;
+    const line = (r, ind) => { let v = r.team || r.names.join('、'); const g = gapOf(r); if (g) v += (v ? '、' : '') + ` (${tf('needPeople',{n:g})})`; return `${ind}${r.name}：${v}${r.note ? (v ? '；' : '') + r.note : ''}\n`; };
     p.roles.forEach(r => { if (isLeaf(r)) t += line(r, ''); else { t += `${r.name}${r.note ? '（' + r.note + '）' : ''}\n`; r.children.forEach(c => { t += line(c, '　'); }); } });
   }
   return t.trim();
