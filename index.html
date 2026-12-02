@@ -550,19 +550,26 @@
   .pl-vgroup small { color: var(--ink-2); }
   .pl-claim { margin-top: 4px; }
   .pl-claim.armed { background: var(--stamp); }
+  .language-switch { position: fixed; right: 12px; top: 8px; z-index: 100; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+  .top { padding-right: 100px; }
+  .top .help { margin-right: 52px; }
 </style>
 </head>
 <body>
+<button class="language-switch" id="language-switch" type="button" data-i18n-aria-label="language">中 / EN</button>
 <main id="app"><div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></main>
 <p class="app-ver" id="app-ver"></p>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="notice-go"></button><button type="button" id="notice-x" aria-label="關閉">×</button></div>
 
+<script src="i18n.js"></script>
 <script>
+document.getElementById("language-switch").onclick = () => { lang = lang === "zh" ? "en" : "zh"; try { localStorage.setItem("lang", lang); } catch (_) {} applyI18n(); };
+applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.60.3';
+const APP_VERSION = '1.61.0';
 const APP_DATE = '2026/12/02';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -600,7 +607,7 @@ const linkify = text => splitLinks(text).map(p => p.url ? `<a href="${esc(p.url)
 const placeHtml = place => { const p = placeInfo(place); return p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="map-link">${esc(p.name)}<span aria-hidden="true"> ↗</span></a>` : esc(p.name); };
 /** 網址太長時，顯示成「網域/路徑…」 */
 const shortUrl = u => { const v = u.replace(/^https?:\/\/(www\.)?/, ''); return v.length > 36 ? v.slice(0, 34) + '…' : v; };
-const view = html => { $app.innerHTML = html; window.scrollTo(0, 0); };
+const view = html => { $app.innerHTML = html; applyI18n($app); window.scrollTo(0, 0); };
 const $ = id => document.getElementById(id);
 const loading = () => `<div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
 const isHttps = u => /^https:\/\//.test(u || '');
@@ -1276,14 +1283,14 @@ function render() {
   if (ROUTE.view === 'detail') return renderDetail(ROUTE.id);
   if (ROUTE.view === 'edit') return renderEdit(ROUTE.id);
   if (ROUTE.view === 'weekly') return renderWeekly();
-  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send">發送到 LINE 群組</button></div></div>` : '';
+  const dock = TAB === 'new' ? `<div class="dock"><div class="inner"><button class="btn send" id="send" data-i18n="send">發送到 LINE 群組</button></div></div>` : '';
   view(`
-    <header class="top"><a class="brand" href="./" id="home-link" aria-label="回到首頁"><img class="logo" src="icons/icon.svg?v=3" alt="" width="44" height="44"><h1>建立活動登記圖卡</h1></a><button class="help" id="help" type="button" aria-label="使用教學">?</button></header>
-    ${DEMO ? `<p class="demo-note">預覽模式：目前使用範例資料。</p>` : ''}
+    <header class="top"><a class="brand" href="./" id="home-link" aria-label="回到首頁" data-i18n-aria-label="home"><img class="logo" src="icons/icon.svg?v=3" alt="" width="44" height="44"><h1 data-i18n="heading">建立活動登記圖卡</h1></a><button class="help" id="help" type="button" aria-label="使用教學" data-i18n-aria-label="help">?</button></header>
+    ${DEMO ? `<p class="demo-note" data-i18n="previewMode">預覽模式：目前使用範例資料。</p>` : ''}
     <nav class="tabs" role="tablist">
-      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new">新活動</button>
-      <button role="tab" aria-selected="${TAB === 'sent'}" data-tab="sent">已發布<span class="n">${EVENTS.length}</span></button>
-      ${ME.isAdmin ? `<button role="tab" aria-selected="${TAB === 'members'}" data-tab="members">成員${MEMBERS ? `<span class="n">${MEMBERS.length}</span>` : ''}</button>` : ''}
+      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new"><span data-i18n="newEvent">新活動</span></button>
+      <button role="tab" aria-selected="${TAB === 'sent'}" data-tab="sent"><span data-i18n="published">已發布</span><span class="n">${EVENTS.length}</span></button>
+      ${ME.isAdmin ? `<button role="tab" aria-selected="${TAB === 'members'}" data-tab="members"><span data-i18n="members">成員</span>${MEMBERS ? `<span class="n">${MEMBERS.length}</span>` : ''}</button>` : ''}
     </nav>
     <div id="panel"></div>
     <footer class="page-foot">${isStandalone() ? '' : '<a class="mydata-link" href="#" id="install-link">安裝到手機桌面</a>'}${myDataLink()}</footer>
