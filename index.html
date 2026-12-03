@@ -578,7 +578,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.6';
+const APP_VERSION = '1.63.7';
 const APP_DATE = '2026/12/03';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -3298,10 +3298,23 @@ function claimRollCount(ev, names) {
   return tf('claimRollSummary',{people,claimed,cap});
 }
 
-function claimRollSections(ev, t, maxPer) {
+/** 接龍名單每一行是「姓名，回答1，回答2…」：拆出姓名和回答，讓認領表能標出是誰填的 */
+const rollPeople = names => (names || []).map(l => { const p = String(l).split('，'); return { name: (p[0] || '').trim(), answers: p.slice(1).map(x => x.trim()).filter(Boolean) }; }).filter(x => x.name);
+/** 回答後面加上填的人：「麻婆豆腐（蔣澤甫）」；回答本身就是名字時不重複 */
+function withWho(text, people, used) {
+  const bare = String(text).replace(/（[^）]*）\s*$/, '').trim();
+  const k = people.findIndex((p, i) => !used.has(i) && p.answers.some(a => a === text || a === bare));
+  if (k < 0) return text;
+  used.add(k);
+  const who = people[k].name;
+  return String(text).includes(who) ? text : `${text}（${who}）`;
+}
+function claimRollSections(ev, t, maxPer, names) {
+  const people = rollPeople(names);
   return claimSlotsOf(ev).map((s, idx) => {
     const n = s.names.length;
-    const shown = s.names.slice(0, maxPer).map(x => String(x).slice(0, 40));
+    const used = new Set();
+    const shown = s.names.slice(0, maxPer).map(x => withWho(String(x).slice(0, 40), people, used));
     const lines = n
       ? shown.map((name, i) => `${i + 1}. ${name}`).concat(n > maxPer ? [tf('cardMorePeople',{n})] : [])
       : [tr('cardNone')];
@@ -3363,6 +3376,9 @@ function buildClaimRollFlex(ev, names, who, verb, t) {
   }
   if (shortTime(ev.deadline)) rollMeta.push(metaItem(tr('deadlineShort'), shortTime(ev.deadline)));
   let maxPer = 12;
+  // 登記的人：「登記：蔣澤甫、簡晨光…」（超過 30 人只列前 30）
+  const ppl = rollPeople(names).map(p => p.name);
+  const peopleLine = ppl.length ? tf('claimRollPeople', { names: ppl.slice(0, 30).join('、') + (ppl.length > 30 ? ' ' + tf('claimRollPeopleMore', { n: ppl.length }) : '') }) : '';
   const make = () => ({
     type: 'flex',
     altText: `${who} ${verb} ${ev.title} · ${count}`.slice(0, 400),
@@ -3373,8 +3389,9 @@ function buildClaimRollFlex(ev, names, who, verb, t) {
         { type: 'text', text: ev.title, weight: 'bold', size: 'lg', wrap: true, color: t.ink },
         ...(rollMeta.length ? [{ type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm', contents: rollMeta }] : []),
         { type: 'text', text: count, size: 'md', color: t.muted, margin: 'md', wrap: true },
+        ...(peopleLine ? [{ type: 'text', text: peopleLine, size: 'md', color: t.ink, margin: 'sm', wrap: true }] : []),
         { type: 'separator', margin: 'lg', color: t.line },
-        { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer) },
+        { type: 'box', layout: 'vertical', margin: 'lg', contents: claimRollSections(ev, t, maxPer, names) },
       ] },
       footer: flexButton(tr('cardSignupToo'), ev, { roll: true }),
     },
