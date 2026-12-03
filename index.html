@@ -578,8 +578,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.4';
-const APP_DATE = '2026/12/02';
+const APP_VERSION = '1.63.5';
+const APP_DATE = '2026/12/03';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -1534,8 +1534,8 @@ function untilText(ev) {
   return tf('startsDays', {n: Math.round(ms / 86400000)});
 }
 
-const optionsPreview = t => {
-  const o = splitOptions(t);
+const optionsPreview = text => {
+  const o = splitOptions(text);
   if (!o.length) return t('optionRequired');
   const shown = o.length > 8 ? [...o.slice(0, 3), '…', o[o.length - 1]] : o;
   return t('optionsShown').replace('{n}', o.length).replace('{options}', shown.map(esc).join('、'));
