@@ -578,7 +578,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.5';
+const APP_VERSION = '1.63.6';
 const APP_DATE = '2026/12/03';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1723,6 +1723,16 @@ async function createAndSend() {
   try {
     const { event } = await api('createEvent', { event: toPayload(draft) });
     btn.textContent = t('polish5');
+    if (!inLineApp()) {
+      // LINE 外的瀏覽器：等候建立之後不能直接開群組選單（會被當成彈出視窗擋掉），請使用者再按一下
+      draft = blankDraft();
+      await refreshEvents();
+      TAB = 'sent'; go({ view: 'detail', id: event.id });
+      sentSheet({ title: '活動已建立', sub: '按下面的按鈕，選擇要發送的群組', actions: [
+        { label: '選擇群組發送', run: () => shareWithSheet(event) },
+        { label: '先不要發送' } ] });
+      return;
+    }
     const ok = await share(event);
     draft = blankDraft();
     await refreshEvents();
@@ -3147,7 +3157,9 @@ async function share(ev, kind) {
   if (!liff.isLoggedIn()) { toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => liff.login({ redirectUri: location.href }), 600); return false; }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
   try {
-    ev = await refreshEvent(ev);
+    // 不能先等網路再開群組選單：在 LINE 外的瀏覽器，等待之後就不算「使用者按的」，選單會被擋下而發送失敗。
+    // 直接用手上的資料開選單，最新資料在背景更新，下次發送就會用到。
+    refreshEvent(ev).catch(() => {});
     const msg = kind === 'roll' ? buildRollFlex(ev, [], t('claimsOverview'), t('updatedVerb')) : ev.plan ? buildMeetingFlex(ev) : buildFlex(ev);
     const res = await liff.shareTargetPicker([msg], { isMultiple: true });
     if (!res) toast('已取消發送');
