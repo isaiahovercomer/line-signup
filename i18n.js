@@ -17,7 +17,10 @@ Object.assign(I18N.zh, { dueCount: '⏰ {n} 個活動該發提醒了', sendRemin
 Object.assign(I18N.en, { dueCount: '⏰ {n} events need reminders', sendReminder: 'Send reminder', pastCount: '{n} events have ended', pastHelp: 'You can delete them. Their details will be kept as templates for future use.', selectPast: 'Select ended events' });
 let lang;
 try { lang = localStorage.getItem('lang'); } catch (_) {}
-if (!['zh', 'en'].includes(lang)) lang = /^en/i.test(navigator.language) ? 'en' : 'zh';
+if (!['zh', 'en'].includes(lang)) {
+  const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  lang = languages.some(language => /^zh(?:-|$)/i.test(language)) ? 'zh' : 'en';
+}
 function t(key) { return I18N[lang][key] ?? I18N.zh[key] ?? key; }
 function applyI18n(root = document) {
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';

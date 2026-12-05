@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://api.line.me" crossorigin>
+<link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   :root {
@@ -551,8 +552,7 @@
   .pl-claim { margin-top: 4px; }
   .pl-claim.armed { background: var(--stamp); }
   .language-switch { position: fixed; right: 12px; top: 8px; z-index: 100; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
-  .top { padding-right: 100px; }
-  .top .help { margin-right: 52px; }
+  header.top { padding-right: 100px; }
 </style>
 </head>
 <body>
@@ -578,8 +578,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.7';
-const APP_DATE = '2026/12/03';
+const APP_VERSION = '1.63.8';
+const APP_DATE = '2026/12/06';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
