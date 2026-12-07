@@ -553,6 +553,7 @@
   .pl-claim.armed { background: var(--stamp); }
   .language-switch { position: fixed; right: 12px; top: 8px; z-index: 100; min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink); background: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
   header.top { padding-right: 100px; }
+  .subbar { padding-right: 96px; } /* 右上角的「中 / EN」是固定浮在畫面上的，別讓它蓋住「編輯」等按鈕 */
 </style>
 </head>
 <body>
@@ -578,8 +579,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.8';
-const APP_DATE = '2026/12/06';
+const APP_VERSION = '1.63.9';
+const APP_DATE = '2026/12/07';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -1883,13 +1884,14 @@ function drawDetail(d, keepScroll) {
   const i = EVENTS.findIndex(x => x.id === ev.id); if (i >= 0) EVENTS[i] = ev;
 
   view(`
-    <div class="subbar"><button class="back" id="back">‹ ${t('published')}</button><button class="btn plain small" id="edit">${t('edit')}</button></div>
+    <div class="subbar"><button class="back" id="back">‹ ${t('published')}</button><button class="btn plain small" id="edit">✏️ ${t('edit')}</button></div>
     ${ticket(ev, signupOn ? `<div class="stub tally"><b>${ev.count}</b><span>${ev.capacity ? tf('capacityUnit', {n:ev.capacity}) : t('countUnit')}${hasGuests(ev) ? `<br><small>${tf('guestsTotal', {guests:ev.guests, total:totalOf(ev)})}</small>` : ''}</span>${stateTag(ev.state)}</div>`
       : `<div class="stub tally"><b>${planGap(ev.plan)}</b><span>${planGap(ev.plan) ? t('serviceNeededShort') : t('serviceFull')}</span></div>`)}
     <div class="btn-row" ${signupOn ? '' : 'style="grid-template-columns:1fr"'}>
       <button class="btn send" id="share">${t('sendGroup')}</button>
       ${signupOn ? `<button class="btn plain" id="toggle">${ev.open ? t('stopSignup') : t('reopen')}</button>` : ''}
     </div>
+    <button class="btn plain" id="edit2" style="width:100%;margin-top:10px">✏️ ${t('editEventContent')}</button>
     ${remindBoxHtml(ev)}
     ${ev.plan ? `<div class="roll-head"><h2>${t('flowAndService')}</h2><button class="btn plain small" id="copy-plan">${t('copyText')}</button></div>${planViewHtml(ev, '', false)}` : ''}
     ${signupOn ? `${statsHtml(ev, list)}
@@ -1900,7 +1902,7 @@ function drawDetail(d, keepScroll) {
     <button class="btn cancel" style="margin-top:28px" id="del">${t('deleteEvent')}</button>`);
 
   $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
-  $('edit').onclick = () => go({ view: 'edit', id: ev.id });
+  $('edit').onclick = $('edit2').onclick = () => go({ view: 'edit', id: ev.id });
   $('share').onclick = () => shareWithSheet(ev);
   if ($('remind-send')) $('remind-send').onclick = () => sendReminder(ev);
   document.querySelectorAll('[data-statcopy]').forEach(b => b.onclick = () => copyText(STAT_COPY[+b.dataset.statcopy], '已複製分組名單'));

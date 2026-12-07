@@ -167,3 +167,5 @@ Object.assign(I18N.zh,{updatedVerb:'更新了',serviceClaimedCard:'🙋 {name} �
 Object.assign(I18N.en,{updatedVerb:'updated',serviceClaimedCard:'🙋 {name} claimed a place | {event} service',weeklyClaimedCard:'🙋 {name} is responsible for {date} {content} | Meeting schedule',weeklyClaimedText:'🙋 {name} is responsible for {date} {meeting} · {content}'});
 Object.assign(I18N.zh,{claimRollPeople:'登記：{names}',claimRollPeopleMore:'等 {n} 人'});
 Object.assign(I18N.en,{claimRollPeople:'Signed up: {names}',claimRollPeopleMore:'and {n} in total'});
+Object.assign(I18N.zh,{editEventContent:'編輯活動內容'});
+Object.assign(I18N.en,{editEventContent:'Edit event details'});
