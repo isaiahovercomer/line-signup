@@ -760,8 +760,10 @@ function remapAnswers(eventId, oldQs, newQs) {
     const old = parseJson(data[i][7], []) || [];
     const byId = {}, byText = {};
     oldQs.forEach((q, k) => { if (!old[k]) return; if (q.id) byId[q.id] = old[k]; byText[qKey(q)] = old[k]; });
-    // 先用題目編號對（改了字也找得到），舊資料沒有編號才用題目文字對
-    const ans = newQs.map(q => (q.id && byId[q.id] !== undefined) ? byId[q.id] : (byText[qKey(q)] || ''));
+    // 先用題目編號對（改了字也找得到），舊資料沒有編號才用題目文字對；
+    // 都對不到時，再看登記當時寫下的「題目：答案」——把刪掉的題目加回來（同樣文字），當初的回答也會回來
+    const seen = readableMap(data[i][6]);
+    const ans = newQs.map(q => (q.id && byId[q.id] !== undefined) ? byId[q.id] : (byText[qKey(q)] || seen[qKey(q)] || ''));
     if (JSON.stringify(ans) !== JSON.stringify(old)) sh.getRange(i + 1, 8).setValue(JSON.stringify(ans));
   }
 }
