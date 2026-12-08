@@ -787,6 +787,28 @@ function repairShiftedAnswers(eventId) {
   }
   return fixed;
 }
+/** 對照檢查（在編輯器手動執行）：逐筆比對「登記時寫下的題目：答案」和系統現在存的位置，
+    把不一致的列在執行記錄；repair=true 時順便修正。回傳不一致的筆數 */
+function auditAnswers(repair) {
+  const evs = {}; rows(SH.EVENTS).forEach(r => { evs[String(r[EV.ID])] = { title: String(r[EV.TITLE]), qs: parseJson(r[EV.QUESTIONS], []) || [] }; });
+  const sh = sheet(SH.LOG), data = sh.getDataRange().getValues();
+  let bad = 0;
+  for (let i = 1; i < data.length; i++) {
+    const ev = evs[String(data[i][1])]; if (!ev || !ev.qs.length) continue;
+    const m = readableMap(data[i][6]); if (!Object.keys(m).length) continue;
+    const old = parseJson(data[i][7], []) || [];
+    const want = ev.qs.map(q => m[qKey(q)] || '');
+    const diff = ev.qs.map((q, k) => (want[k] || '') !== (old[k] || '') ? qKey(q) + '：現在「' + (old[k] || '') + '」→ 應為「' + (want[k] || '') + '」' : '').filter(Boolean);
+    if (!diff.length) continue;
+    bad++;
+    console.log('第 ' + (i + 1) + ' 列｜' + ev.title + '｜' + data[i][3] + '｜' + diff.join('；'));
+    if (repair) sh.getRange(i + 1, 8).setValue(JSON.stringify(want));
+  }
+  console.log('不一致：' + bad + ' 筆' + (repair ? '（已修正）' : '（未修改；執行 auditAndRepairAnswers 可修正）'));
+  return bad;
+}
+function auditAndRepairAnswers() { return withLock(() => auditAnswers(true)); }
+
 /** 部署後自動修一次（由 remindTick 呼叫，只跑一次） */
 function repairShiftedAnswersOnce() {
   const props = PropertiesService.getScriptProperties();
