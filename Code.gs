@@ -460,6 +460,9 @@ function updateEvent(id, input) {
   return withLock(() => {
     const f = findEventRow(id);
     const sh = sheet(SH.EVENTS);
+    // 問題被刪除、新增或調換順序時，已登記的回答要跟著「題目」走，不能照位置對（否則刪掉一題，後面全部錯位）
+    const oldQs = parseJson(f.row[EV.QUESTIONS], []) || [];
+    if (JSON.stringify(oldQs.map(qKey)) !== JSON.stringify(ev.questions.map(qKey))) remapAnswers(id, oldQs, ev.questions);
     sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button]]);
     sh.getRange(f.index, EV.CAP + 1, 1, 6).setValues([[ev.capacity || '', ev.deadline, ev.start, ev.end, JSON.stringify(ev.questions), ev.theme]]);
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
@@ -731,6 +734,55 @@ function cleanAnswers(ev, answers) {
   return { ans, readable };
 }
 
+/* ---------- 回答跟著題目走 ---------- */
+const qKey = q => String((q && q.q) || q || '').replace(/[？?]\s*$/, '').trim();
+/** 從試算表的可讀回答「題目：答案｜題目：答案」還原成 題目→答案 */
+function readableMap(text) {
+  const m = {};
+  String(text || '').split('｜').forEach(part => { const k = part.indexOf('：'); if (k > 0) m[part.slice(0, k).trim()] = part.slice(k + 1).trim(); });
+  return m;
+}
+/** 題目改了：把每一筆登記的回答，依題目文字搬到新的位置；被刪掉的題目，回答就不再顯示（可讀欄保留原文當紀錄） */
+function remapAnswers(eventId, oldQs, newQs) {
+  const sh = sheet(SH.LOG), data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][1]) !== String(eventId)) continue;
+    const old = parseJson(data[i][7], []) || [];
+    const byText = {};
+    oldQs.forEach((q, k) => { if (old[k]) byText[qKey(q)] = old[k]; });
+    const ans = newQs.map(q => byText[qKey(q)] || '');
+    if (JSON.stringify(ans) !== JSON.stringify(old)) sh.getRange(i + 1, 8).setValue(JSON.stringify(ans));
+  }
+}
+/** 修復已經錯位的回答：依登記當時寫下的可讀回答（題目：答案），對回目前的題目。
+    只改「可讀回答裏的題目都還能對應」或「對應後跟目前不同」的列；回傳修了幾筆。 */
+function repairShiftedAnswers(eventId) {
+  const evs = {}; rows(SH.EVENTS).forEach(r => { evs[String(r[EV.ID])] = (parseJson(r[EV.QUESTIONS], []) || []); });
+  const sh = sheet(SH.LOG), data = sh.getDataRange().getValues();
+  let fixed = 0;
+  for (let i = 1; i < data.length; i++) {
+    const id = String(data[i][1]);
+    if (eventId && id !== String(eventId)) continue;
+    const qs = evs[id]; if (!qs || !qs.length) continue;
+    const m = readableMap(data[i][6]); if (!Object.keys(m).length) continue;
+    const old = parseJson(data[i][7], []) || [];
+    // 只修「確定錯位」的列：某一題現在存的答案，跟登記時寫下的「這一題的答案」不同（題目改名的列不動）
+    const shifted = qs.some((q, k) => { const v = m[qKey(q)]; return v !== undefined ? v !== (old[k] || '') : false; });
+    if (!shifted) continue;
+    const ans = qs.map(q => m[qKey(q)] || '');
+    sh.getRange(i + 1, 8).setValue(JSON.stringify(ans)); fixed++;
+  }
+  return fixed;
+}
+/** 部署後自動修一次（由 remindTick 呼叫，只跑一次） */
+function repairShiftedAnswersOnce() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('ANSWERS_REPAIRED_V1')) return;
+  const n = withLock(() => repairShiftedAnswers());
+  props.setProperty('ANSWERS_REPAIRED_V1', fmt(new Date(), 'yyyy-MM-dd HH:mm') + ' fixed ' + n);
+  console.log('修復錯位回答：' + n + ' 筆');
+}
+
 /** 修改自己的回答：報名順序與時間不變 */
 function updateAnswers(user, eventId, answers) {
   return withLock(() => {
@@ -856,6 +908,7 @@ function untilText(start) {
 }
 
 function remindTick() {
+  try { repairShiftedAnswersOnce(); } catch (e) { console.warn('修復回答失敗：' + e.message); }
   if (weeklyRows().length) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
   const sh = sheet(SH.EVENTS), data = sh.getDataRange().getValues();
   const now = new Date();
