@@ -202,11 +202,20 @@ function fmtRange(start, end) {
 }
 
 /** 問題存成 { q, options }；options 有值就是下拉選單。舊資料只有文字也能讀 */
-function cleanQuestions(list) {
+/** 每一題有固定編號 id：回答綁在編號上，題目改字、刪除、調換順序都不會錯位。
+    assign＝存檔時，沒有編號（或重複）的題目補一個新的；讀取時不補，免得每次讀到的編號都不同 */
+const QID = /^[A-Za-z0-9_-]{1,24}$/;
+const newQid = () => 'q' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+function cleanQuestions(list, assign) {
+  const seen = {};
   return (Array.isArray(list) ? list : []).map(x => {
     const q = String(typeof x === 'string' ? x : (x && x.q) || '').trim().slice(0, MAX_Q_TEXT);
     const options = [...new Set((x && Array.isArray(x.options) ? x.options : []).map(o => String(o || '').trim().slice(0, MAX_Q_OPTION)).filter(Boolean))].slice(0, 60);
-    return { q, options };
+    let id = x && QID.test(String(x.id || '')) ? String(x.id) : '';
+    if (id && seen[id]) id = '';
+    if (!id && assign) id = newQid();
+    if (id) seen[id] = true;
+    return id ? { id, q, options } : { q, options };
   }).filter(x => x.q).slice(0, MAX_QUESTIONS);
 }
 
@@ -383,7 +392,7 @@ function cleanEventInput(ev) {
   let end = normTime(ev.end);
   if (!start && end) throw new Error('有結束時間時，也要填開始時間');
   if (start && end && end <= start) throw new Error('結束時間要晚於開始時間');
-  const questions = cleanQuestions(ev.questions);
+  const questions = cleanQuestions(ev.questions, true);
   return {
     title, start, end,
     date: start ? fmtRange(start, end) : String(ev.date || '').trim(),
@@ -462,7 +471,8 @@ function updateEvent(id, input) {
     const sh = sheet(SH.EVENTS);
     // 問題被刪除、新增或調換順序時，已登記的回答要跟著「題目」走，不能照位置對（否則刪掉一題，後面全部錯位）
     const oldQs = parseJson(f.row[EV.QUESTIONS], []) || [];
-    if (JSON.stringify(oldQs.map(qKey)) !== JSON.stringify(ev.questions.map(qKey))) remapAnswers(id, oldQs, ev.questions);
+    const sig = qs => JSON.stringify(qs.map(q => [q.id || '', qKey(q)]));
+    if (sig(oldQs) !== sig(ev.questions)) remapAnswers(id, oldQs, ev.questions);
     sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button]]);
     sh.getRange(f.index, EV.CAP + 1, 1, 6).setValues([[ev.capacity || '', ev.deadline, ev.start, ev.end, JSON.stringify(ev.questions), ev.theme]]);
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
@@ -748,9 +758,10 @@ function remapAnswers(eventId, oldQs, newQs) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][1]) !== String(eventId)) continue;
     const old = parseJson(data[i][7], []) || [];
-    const byText = {};
-    oldQs.forEach((q, k) => { if (old[k]) byText[qKey(q)] = old[k]; });
-    const ans = newQs.map(q => byText[qKey(q)] || '');
+    const byId = {}, byText = {};
+    oldQs.forEach((q, k) => { if (!old[k]) return; if (q.id) byId[q.id] = old[k]; byText[qKey(q)] = old[k]; });
+    // 先用題目編號對（改了字也找得到），舊資料沒有編號才用題目文字對
+    const ans = newQs.map(q => (q.id && byId[q.id] !== undefined) ? byId[q.id] : (byText[qKey(q)] || ''));
     if (JSON.stringify(ans) !== JSON.stringify(old)) sh.getRange(i + 1, 8).setValue(JSON.stringify(ans));
   }
 }

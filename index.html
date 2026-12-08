@@ -579,7 +579,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.10';
+const APP_VERSION = '1.63.11';
 const APP_DATE = '2026/12/08';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1335,7 +1335,9 @@ const PRESET_QUESTIONS = [
 ];
 const splitOptions = t => [...new Set(String(t || '').split(/[,，、;；\n]+/).map(s => s.trim()).filter(Boolean))].slice(0, 60);
 /** 編輯用的問題格式：{ q, type: 'text' | 'select', optionsText } */
-const toDraftQuestion = q => ({ q: qText(q), type: qOpts(q).length ? 'select' : 'text', optionsText: qOpts(q).join('、') });
+/** 每一題的固定編號：回答綁在編號上，改字、刪題、調換順序都不會錯位 */
+const newQid = () => 'q' + Math.random().toString(36).slice(2, 10);
+const toDraftQuestion = q => ({ id: (q && q.id) || newQid(), q: qText(q), type: qOpts(q).length ? 'select' : 'text', optionsText: qOpts(q).join('、') });
 const MAX_QUESTIONS = 10;
 
 function eventForm(d) {
@@ -1570,11 +1572,11 @@ function drawQuestions(d) {
   list.querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => { d.questions.splice(+b.dataset.qdel, 1); drawQuestions(d); });
   chips.querySelectorAll('[data-qpreset]').forEach(b => b.onclick = () => {
     const p = PRESET_QUESTIONS[+b.dataset.qpreset];
-    d.questions.push({ q: p.q, type: p.type, optionsText: p.optionsText || '' }); drawQuestions(d);
+    d.questions.push({ id: newQid(), q: p.q, type: p.type, optionsText: p.optionsText || '' }); drawQuestions(d);
     if (p.type === 'select') list.querySelector(`[data-qopts="${d.questions.length - 1}"]`).focus();
   });
   chips.querySelectorAll('[data-qnew]').forEach(b => b.onclick = () => {
-    d.questions.push({ q: '', type: 'text', optionsText: '' }); drawQuestions(d);
+    d.questions.push({ id: newQid(), q: '', type: 'text', optionsText: '' }); drawQuestions(d);
     list.querySelector(`[data-q="${d.questions.length - 1}"]`).focus();
   });
 }
@@ -1641,7 +1643,7 @@ const toPayload = d => ({
   ...d,
   button: d.button.trim() || t('signupNow'),
   start: (d.start || '').replace('T', ' '), end: (d.end || '').replace('T', ' '), deadline: (d.deadline || '').replace('T', ' '),
-  questions: d.questions.filter(q => q.q.trim()).map(q => ({ q: q.q.trim(), options: q.type === 'select' ? splitOptions(q.optionsText) : [] })),
+  questions: d.questions.filter(q => q.q.trim()).map(q => ({ id: q.id || newQid(), q: q.q.trim(), options: q.type === 'select' ? splitOptions(q.optionsText) : [] })),
   remind: d.start ? (d.remind || []) : [],
   plan: d.kind === 'meeting' && d.plan ? planPayload(d.plan) : null,
   ...(d.kind === 'meeting' && d.plan && !d.plan.signup ? { capacity: '', deadline: '', questions: [] } : {}),
