@@ -15,13 +15,40 @@
 <title data-i18n="appTitle">LINE簡易活動登記建立平台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<!-- 字型不擋住畫面：先用手機內建字型顯示，字型下載好再換上 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <!-- 先跟後端與 LINE 建立連線，省下第一次讀取的握手時間 -->
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://api.line.me" crossorigin>
 <link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
+<script>
+/* LINE 程式庫在背景下載，不擋住畫面；下載好之前先用替身，liff.init() 會等它下載完再真的初始化 */
+(function () {
+  if (new URLSearchParams(location.search).has('demo')) return;
+  var ready = new Promise(function (ok, bad) {
+    var sc = document.createElement('script');
+    sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.async = true;
+    sc.onload = ok; sc.onerror = function () { bad(new Error('LINE 程式庫載入失敗，請檢查網路')); };
+    document.head.appendChild(sc);
+  });
+  var real = function () { if (window.liff === stub) throw new Error('LINE 程式庫載入失敗，請檢查網路'); return window.liff; };
+  var stub = {
+    init: function (o) { return ready.then(function () { return real().init(o); }); },
+    isInClient: function () { return /\bLine\//i.test(navigator.userAgent); },
+    isLoggedIn: function () { return false; },
+    getContext: function () { return null; },
+    getIDToken: function () { return null; },
+    isApiAvailable: function () { return false; },
+    closeWindow: function () { ready.then(function () { real().closeWindow(); }); },
+    login: function (o) { ready.then(function () { real().login(o); }); },
+    logout: function () {},
+    openWindow: function (o) { ready.then(function () { real().openWindow(o); }); }
+  };
+  window.liff = stub;
+})();
+</script>
 <style>
   :root {
     /* 平台配色：淡鼠尾草綠（淺色素雅，與其他圖卡平台區分） */
@@ -579,8 +606,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.13';
-const APP_DATE = '2026/12/08';
+const APP_VERSION = '1.63.14';
+const APP_DATE = '2026/12/10';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -962,6 +989,25 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     });
   });
 }
+
+/* 網頁先用手機裡存的版本打開（比較快）；背景發現有新版時，畫面下方提示「有新版本・更新」 */
+(function () {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  const had = !!navigator.serviceWorker.controller; let shown = false;
+  const ask = () => {
+    if (shown || document.getElementById('upd-bar')) return; shown = true;
+    const en = /^en/i.test(document.documentElement.lang || '') || (/^en/i.test(navigator.language || '') && !/^zh/i.test(document.documentElement.lang || ''));
+    const bar = document.createElement('div');
+    bar.id = 'upd-bar'; bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 8px 8px 16px;border-radius:14px;background:#2F3343;color:#fff;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+    bar.innerHTML = `<span>${en ? 'A new version is available' : '有新版本'}</span><button type="button" style="border:0;border-radius:10px;padding:8px 14px;background:#C49356;color:#fff;font-weight:700;font-size:15px">${en ? 'Update' : '更新'}</button><button type="button" aria-label="${en ? 'Close' : '關閉'}" style="border:0;background:none;color:#fff;font-size:20px;padding:4px 8px">×</button>`;
+    const [go, x] = bar.querySelectorAll('button');
+    go.onclick = () => location.reload(); x.onclick = () => bar.remove();
+    document.body.appendChild(bar);
+  };
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'page-updated') ask(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) ask(); });
+})();
 
 /* ================= 我的個人資料：查看與刪除 ================= */
 const myDataLink = () => `<a class="mydata-link" href="#" onclick="myDataFlow(); return false;" data-i18n="myData">我的個人資料</a>`;
