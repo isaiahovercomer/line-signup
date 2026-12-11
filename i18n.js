@@ -169,3 +169,5 @@ Object.assign(I18N.zh,{claimRollPeople:'登記：{names}',claimRollPeopleMore:'�
 Object.assign(I18N.en,{claimRollPeople:'Signed up: {names}',claimRollPeopleMore:'and {n} in total'});
 Object.assign(I18N.zh,{editEventContent:'編輯活動內容'});
 Object.assign(I18N.en,{editEventContent:'Edit event details'});
+Object.assign(I18N.zh,{toOutreach:'⛳ 匯入開展隊，建立開展時段',prefillDone:'已從開展隊帶入 {n} 個時段，確認後按「發送到 LINE 群組」'});
+Object.assign(I18N.en,{toOutreach:'⛳ Import into an outreach team as sessions',prefillDone:'{n} sessions brought in from the outreach team. Check them, then tap “Send to LINE group”.'});

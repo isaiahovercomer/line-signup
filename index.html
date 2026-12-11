@@ -606,8 +606,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.63.14';
-const APP_DATE = '2026/12/10';
+const APP_VERSION = '1.64.0';
+const APP_DATE = '2026/12/11';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -1292,6 +1292,7 @@ async function publisherFlow() {
   const cache = readCache();
   const restoreDraft = () => { try { const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (saved) { draft = { ...blankDraft(), ...saved }; localStorage.removeItem(DRAFT_KEY); setTimeout(() => toast('已登入，內容都還在，按「發送到 LINE 群組」繼續'), 300); } } catch (e) {} };
   const remindId = PARAMS.get('remind');
+  applyOutreachPrefill();
   const firstPaint = () => {
     if (remindId && EVENTS.some(e => e.id === remindId)) { TAB = 'sent'; go({ view: 'detail', id: remindId }); return; }
     if (PARAMS.has('weekly')) { const wid = PARAMS.get('weekly'); TAB = 'sent'; go({ view: 'weekly', id: wid && wid !== '1' ? wid : undefined }); return; }
@@ -1940,6 +1941,7 @@ function drawDetail(d, keepScroll) {
       ${signupOn ? `<button class="btn plain" id="toggle">${ev.open ? t('stopSignup') : t('reopen')}</button>` : ''}
     </div>
     <button class="btn plain" id="edit2" style="width:100%;margin-top:10px">✏️ ${t('editEventContent')}</button>
+    ${isClaimListEvent(ev) && claimSlotsOf(ev).length ? `<button class="btn plain" id="to-outreach" style="width:100%;margin-top:10px">${t('toOutreach')}</button>` : ''}
     ${remindBoxHtml(ev)}
     ${ev.plan ? `<div class="roll-head"><h2>${t('flowAndService')}</h2><button class="btn plain small" id="copy-plan">${t('copyText')}</button></div>${planViewHtml(ev, '', false)}` : ''}
     ${signupOn ? `${statsHtml(ev, list)}
@@ -1952,6 +1954,7 @@ function drawDetail(d, keepScroll) {
   $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   $('edit').onclick = $('edit2').onclick = () => go({ view: 'edit', id: ev.id });
   $('share').onclick = () => shareWithSheet(ev);
+  if ($('to-outreach')) $('to-outreach').onclick = () => openOutreachImport(ev);
   if ($('remind-send')) $('remind-send').onclick = () => sendReminder(ev);
   document.querySelectorAll('[data-statcopy]').forEach(b => b.onclick = () => copyText(STAT_COPY[+b.dataset.statcopy], '已複製分組名單'));
   $('del').onclick = async () => {
@@ -3333,6 +3336,35 @@ function guestsFrom(questions, answersList) {
 const hasGuests = ev => typeof ev.guests === 'number' && ev.guests > 0;
 const totalOf = ev => (ev.count || 0) + (hasGuests(ev) ? ev.guests : 0);
 const headcount = (ev, n = ev.count || 0) => hasGuests(ev) ? tf('countWithGuests', {n, guests: ev.guests, total: n + ev.guests}) : tf('countRegistered', {n});
+
+/* ---------- 和「開展隊記錄彙整代禱平台」互通：認領表的時段 ⇄ 開展時段 ---------- */
+const OUTREACH_LIFF = '2012412693-u3yd2OOT';
+const b64uJson = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64uJson = c => { const s = atob(String(c).replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(s, ch => ch.charCodeAt(0)))); };
+/** 認領表 → 開展隊：把每個時段（和已認領的名字）帶到開展隊，選隊後一鍵建立開展時段 */
+function openOutreachImport(ev) {
+  const y = (String(ev.start || '').match(/^(\d{4})/) || [])[1] || String(new Date().getFullYear());
+  const data = { t: ev.title, y: +y, s: claimSlotsOf(ev).slice(0, 20).map(s => [s.title.slice(0, 120), s.names.slice(0, 30)]) };
+  const url = `https://liff.line.me/${OUTREACH_LIFF}?impses=${b64uJson(data)}`;
+  if (DEMO) { console.log(url); toast(url.slice(0, 80) + '…'); return; }
+  if (inLineApp()) location.href = url; else window.open(url, '_blank', 'noopener');
+}
+/** 開展隊 → 認領表：開展隊勾選的時段帶進來，變成認領表模式的新活動草稿 */
+function applyOutreachPrefill() {
+  const code = PARAMS.get('prefill'); if (!code) return false;
+  try {
+    const p = unb64uJson(code);
+    const slots = (p.slots || []).slice(0, MAX_QUESTIONS).map(x => String(x || '').slice(0, 120)).filter(Boolean);
+    if (!slots.length) return false;
+    draft = { ...blankDraft(), title: String(p.title || '').slice(0, 60), place: String(p.place || '').slice(0, 80), desc: String(p.desc || '').slice(0, 500),
+      start: p.start || '', end: p.end || '', questions: slots.map(q => ({ id: newQid(), q, type: 'text', optionsText: '' })), claimList: true, kind: 'simple' };
+    TAB = 'new';
+    const q = new URLSearchParams(location.search); q.delete('prefill');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    setTimeout(() => toast(tf('prefillDone', { n: slots.length })), 400);
+    return true;
+  } catch (e) { return false; }
+}
 
 /** 認領表模式的時段題（略過所屬小區等下拉題） */
 const claimSlotsOf = ev => (ev.questions || []).map((q, i) => qOpts(q).length ? null : ({
