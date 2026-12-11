@@ -1,6 +1,6 @@
 // 安裝到手機桌面用的 Service Worker。
 // 網頁本身先用手機裡存的版本秒開，背景抓最新版（有新版會提示更新）；其他檔案先抓網路、離線才用存下來的。
-const CACHE = 'signup-v1.64.0';
+const CACHE = 'signup-v1.65.0';
 const ASSETS = ['./', './index.html', './i18n.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 
 self.addEventListener('install', e => {

@@ -268,6 +268,9 @@
 
   /* ---------- 已發布列表 ---------- */
   .stubs { display: grid; gap: 12px; }
+  .outreach-join { margin: 16px 0 0; padding: 14px 16px; border-radius: 14px; background: #eef4fa; border: 1px solid #cddbe9; }
+  .outreach-join p { margin: 0 0 8px; }
+  .outreach-join .btn { display: block; text-align: center; text-decoration: none; }
   .templates { margin: 0 0 20px; }
   .templates h2 { font-size: 15px; margin: 0 0 10px; }
   .tpl-row { display: flex; gap: 12px; overflow-x: auto; padding: 8px 2px 8px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-snap-type: x mandatory; }
@@ -606,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.64.0';
+const APP_VERSION = '1.65.0';
 const APP_DATE = '2026/12/11';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1100,6 +1103,7 @@ function showResult(r, eventId, redraw = false) {
   const done = (stamp, cls, line, sub) => { view(`<section class="solo">
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
         `<div class="stamp land ${cls}" aria-hidden="true">${stamp}</div>`)}
+      ${outreachJoinHtml(ev, r)}
       ${claimBoardHtml(ev)}
       <button class="btn plain" style="margin-top:18px" id="fwd">${isClaimListEvent(ev) ? t('shareClaims') : t('shareFriend')}</button>
       ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
@@ -1275,7 +1279,7 @@ function answerForm(eventId, ev, name, current) {
   const btn = $('f-go'), label = btn.textContent;
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = t('submitting');
-    try { showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: collectAnswers(ev) }), eventId); }
+    try { LAST_ANSWERS = collectAnswers(ev); showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: LAST_ANSWERS }), eventId); }
     catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
   };
 }
@@ -1954,7 +1958,7 @@ function drawDetail(d, keepScroll) {
   $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   $('edit').onclick = $('edit2').onclick = () => go({ view: 'edit', id: ev.id });
   $('share').onclick = () => shareWithSheet(ev);
-  if ($('to-outreach')) $('to-outreach').onclick = () => openOutreachImport(ev);
+  if ($('to-outreach')) $('to-outreach').onclick = () => openOutreachImport(ev, list);
   if ($('remind-send')) $('remind-send').onclick = () => sendReminder(ev);
   document.querySelectorAll('[data-statcopy]').forEach(b => b.onclick = () => copyText(STAT_COPY[+b.dataset.statcopy], '已複製分組名單'));
   $('del').onclick = async () => {
@@ -3342,12 +3346,29 @@ const OUTREACH_LIFF = '2012412693-u3yd2OOT';
 const b64uJson = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64uJson = c => { const s = atob(String(c).replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(s, ch => ch.charCodeAt(0)))); };
 /** 認領表 → 開展隊：把每個時段（和已認領的名字）帶到開展隊，選隊後一鍵建立開展時段 */
-function openOutreachImport(ev) {
+function openOutreachImport(ev, attendees = []) {
   const y = (String(ev.start || '').match(/^(\d{4})/) || [])[1] || String(new Date().getFullYear());
-  const data = { t: ev.title, y: +y, s: claimSlotsOf(ev).slice(0, 20).map(s => [s.title.slice(0, 120), s.names.slice(0, 30)]) };
+  // 每個時段：[時段文字, 認領名字, [[LINE userId, 名字]...]]，開展隊會讓同一個 LINE 帳號的人自動加入那個時段
+  const slots = (ev.questions || []).map((q, i) => qOpts(q).length ? null : [qText(q).slice(0, 120), ((ev.claims && ev.claims[i]) || []).map(n => String(n || '').trim()).filter(Boolean).slice(0, 30),
+    attendees.filter(a => a.uid && String((a.answers || [])[i] || '').trim()).map(a => [a.uid, String(a.answers[i]).replace(/[（(][^）)]*[）)]/g, '').trim().slice(0, 20) || a.name]).slice(0, 30)]).filter(Boolean);
+  const data = { t: ev.title, y: +y, s: slots.slice(0, 20) };
   const url = `https://liff.line.me/${OUTREACH_LIFF}?impses=${b64uJson(data)}`;
   if (DEMO) { console.log(url); toast(url.slice(0, 80) + '…'); return; }
   if (inLineApp()) location.href = url; else window.open(url, '_blank', 'noopener');
+}
+/** 認領表是從開展隊產生的（說明裡有開展隊的加入連結）：認領完提醒「加入開展隊」，加入後自動加入自己認領的開展時段 */
+let LAST_ANSWERS = null;
+function outreachJoinHtml(ev, r) {
+  if (!isClaimListEvent(ev) || !['registered', 'already', 'updated'].includes(r.status)) return '';
+  const m = String(ev.desc || '').match(new RegExp(`https://liff\\.line\\.me/${OUTREACH_LIFF}\\?join=([A-Za-z0-9]+)`));
+  if (!m) return '';
+  const ans = r.answers || LAST_ANSWERS || [];
+  const mine = (ev.questions || []).map((q, i) => !qOpts(q).length && String(ans[i] || '').trim() ? { slot: qText(q), name: String(ans[i]).trim() } : null).filter(Boolean);
+  if (!mine.length) return '';
+  const y = +((String(ev.start || '').match(/^(\d{4})/) || [])[1] || new Date().getFullYear());
+  const url = `https://liff.line.me/${OUTREACH_LIFF}?join=${m[1]}&cl=${b64uJson({ y, s: mine.map(x => x.slot), n: mine[0].name })}`;
+  return `<div class="outreach-join"><p><b>${t('outreachJoinTitle')}</b></p><p class="muted">${tf('outreachJoinHelp', { n: mine.length })}</p>
+    <a class="btn send" href="${esc(url)}" ${inLineApp() ? '' : 'target="_blank" rel="noopener"'}>${t('outreachJoinBtn')}</a></div>`;
 }
 /** 開展隊 → 認領表：開展隊勾選的時段帶進來，變成認領表模式的新活動草稿 */
 function applyOutreachPrefill() {

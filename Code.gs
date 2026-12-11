@@ -565,6 +565,7 @@ function eventDetail(id) {
     attendees: log.map(r => ({
       time: r[0] instanceof Date ? fmt(r[0], 'M/d HH:mm') : String(r[0]),
       name: String(r[3]), lineName: String(r[4] || ''), answers: answersOf(r),
+      uid: String(r[5] || ''), // 匯入開展隊時，讓認領的人用同一個 LINE 帳號自動加入開展時段（只有發布者看得到）
     })),
   };
 }

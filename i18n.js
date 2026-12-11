@@ -171,3 +171,5 @@ Object.assign(I18N.zh,{editEventContent:'編輯活動內容'});
 Object.assign(I18N.en,{editEventContent:'Edit event details'});
 Object.assign(I18N.zh,{toOutreach:'⛳ 匯入開展隊，建立開展時段',prefillDone:'已從開展隊帶入 {n} 個時段，確認後按「發送到 LINE 群組」'});
 Object.assign(I18N.en,{toOutreach:'⛳ Import into an outreach team as sessions',prefillDone:'{n} sessions brought in from the outreach team. Check them, then tap “Send to LINE group”.'});
+Object.assign(I18N.zh,{outreachJoinTitle:'這是開展隊的開展時段',outreachJoinHelp:'加入開展隊，就會自動加入你認領的 {n} 個時段，到時可以一起記錄開展人數和名單。',outreachJoinBtn:'⛳ 加入開展隊'});
+Object.assign(I18N.en,{outreachJoinTitle:'These are outreach team sessions',outreachJoinHelp:'Join the outreach team and you will be added to the {n} sessions you signed up for, so you can record the outreach together.',outreachJoinBtn:'⛳ Join the outreach team'});
