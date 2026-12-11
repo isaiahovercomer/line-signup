@@ -333,7 +333,8 @@ function logOf(eventId) { return rows(SH.LOG).filter(r => String(r[1]) === Strin
 function withStats(ev, log) {
   log = log || logOf(ev.id);
   const count = log.length;
-  const out = Object.assign({}, ev, { count, guests: guestsOf(ev, log), state: stateOf(ev, count) });
+  const g = guestsOf(ev, log);
+  const out = Object.assign({}, ev, { count, guests: g ? g.n : null, guestDupes: g && g.dupes.length ? g.dupes : undefined, state: stateOf(ev, count) });
   if (ev.claimList) out.claims = claimLists(ev, log);
   return out;
 }
@@ -367,26 +368,71 @@ function claimLists(ev, log) {
 const GUEST_RE = /同行|攜伴|攜眷|陪同|朋友|家人|眷屬|親友|配偶|兒童|小孩|孩子|子女|帶.{0,4}(人|誰|幾)|人數|幾位|幾人/;
 const NONE_RE = /^(無|沒有|没有|沒|不|否|免|0|-|—|－|x|n\/?a|none|no)$/i;
 const ZH_NUM = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
-/** 一個回答代表幾個人：「3」「大人2小孩1」「兩位」「王小明、李大華」「無」 */
+// 「大人2」「小孩3歲」「3位」「兩人」這種是在講人數，不是名字
+const COUNT_TOKEN_RE = /^(大人|成人|小孩|小朋友|兒童|孩子|幼兒|嬰兒|長輩|學生|青年|家人|朋友|共|合計|約)?\s*([0-9]+|[一二兩三四五六七八九十]+)\s*(位|個|人|名|口|歲)?$/;
+// 「太太」「外傭1」這種稱呼不同家庭可能是不同人，不拿來比對重複
+const GENERIC_RE = /^(我?的?)(太太|先生|老婆|老公|內人|外子|媽媽|爸爸|母親|父親|岳母|岳父|婆婆|公公|兒子|女兒|小孩|孩子|寶寶|朋友|同學|同事|外傭|外勞|看護|幫傭|阿姨|叔叔|伯伯|舅舅|弟弟|妹妹|哥哥|姊姊|姐姐|爺爺|奶奶|外公|外婆|阿公|阿嬤|家人|親戚)/;
+function halfWidth(v) { return String(v || '').trim().replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); }
+/** 回答若是一串名字，回傳名字陣列；若是在講人數（「3」「大人2小孩1」），回傳 null */
+function nameList(v) {
+  v = halfWidth(v);
+  if (!v || NONE_RE.test(v)) return [];
+  const s = v.replace(/(^|[\s,，、;；])\d{1,3}\s*[.．、)）]\s*/g, '$1 '); // 去掉「2.」「3、」這種編號
+  const seps = /[、,，\/;；\s]+/;
+  let toks = s.split(seps).map(x => x.trim()).filter(Boolean);
+  if (toks.length === 1 && /[和及與跟]/.test(toks[0]) && toks[0].length > 4) toks = toks[0].split(/[和及與跟]/).map(x => x.trim()).filter(Boolean); // 「王小明和李大華」
+  if (!toks.length) return [];
+  if (toks.some(x => COUNT_TOKEN_RE.test(x)) || /^\D*\d+\D*\d+/.test(toks.join('')) && toks.length === 1) return null;
+  return toks.slice(0, 99);
+}
+/** 一個回答代表幾個人：「3」「大人2小孩1」「兩位」「王小明、李大華」「外傭1、外傭2」「無」 */
 function countPeople(v) {
-  v = String(v || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-  if (!v || NONE_RE.test(v)) return 0;
-  // 編號名單「2.劉王郁涵 3.劉新獻 …」：數名字，不能把編號加起來
-  const listed = v.replace(/(^|[\s,，、;；])\d{1,3}\s*[.．、)）]\s*/g, '$1 ');
-  if (listed !== v) return Math.min(listed.split(/[、,，\/;；\s]+/).filter(x => x && !/^\d+$/.test(x)).length, 99);
+  const names = nameList(v);
+  if (names) return names.length;
+  v = halfWidth(v);
   const nums = v.match(/\d+/g);
   if (nums) return Math.min(/歲/.test(v) ? (v.match(/歲/g) || []).length : nums.reduce((s, n) => s + +n, 0), 99); // 「小孩3歲、5歲」算 2 人
   const zh = v.match(/^([一二兩三四五六七八九十])\s*(位|個|人|名)?/);
-  if (zh) return ZH_NUM[zh[1]];
-  return Math.min(v.split(/[、,，\/;；\s]+|和|及|與|跟/).filter(x => x.trim()).length, 30); // 填姓名：有幾個名字就算幾人
+  return zh ? ZH_NUM[zh[1]] : 1;
 }
-/** 所有「同行／家人／兒童／人數」這類題目加起來；活動沒有這類題目回傳 null */
-function guestsFrom(questions, answersList) {
+/** 可以拿來比對重複的名字：去掉空白；稱呼、帶數字的（外傭1）不比對 */
+function nameKey(n) {
+  n = halfWidth(n).replace(/\s+/g, '');
+  if (!n || /\d/.test(n) || GENERIC_RE.test(n)) return '';
+  return n.toLowerCase();
+}
+/** 同一人：完全一樣，或冠夫姓（劉王郁涵＝王郁涵，至少 3 個字） */
+function sameGuest(a, b) {
+  if (a === b) return true;
+  const [s, l] = a.length < b.length ? [a, b] : [b, a];
+  return s.length >= 3 && l.length === s.length + 1 && l.slice(1) === s && /^[一-鿿]+$/.test(l);
+}
+/**
+ * 所有「同行／家人／兒童／人數」題目加起來，跨登記者去掉重複的名字：
+ * 同一個名字被兩家都寫到、或寫到的人自己也有登記，只算一次。
+ * 回傳 { n, dupes:[重複不重算的名字] }；活動沒有這類題目回傳 null
+ */
+function guestInfo(questions, answersList, regNames) {
   const idx = (questions || []).map((q, i) => GUEST_RE.test(String((q && q.q) || q)) ? i : -1).filter(i => i >= 0);
   if (!idx.length) return null;
-  return answersList.reduce((s, ans) => s + idx.reduce((t, i) => t + countPeople((ans || [])[i]), 0), 0);
+  const seen = (regNames || []).map(nameKey).filter(Boolean);
+  const dupes = [];
+  let n = 0;
+  (answersList || []).forEach(ans => idx.forEach(i => {
+    const v = (ans || [])[i];
+    const names = nameList(v);
+    if (!names) { n += countPeople(v); return; }
+    names.forEach(name => {
+      const k = nameKey(name);
+      if (k && seen.some(x => sameGuest(x, k))) { if (dupes.indexOf(name) < 0) dupes.push(name); return; }
+      if (k) seen.push(k);
+      n++;
+    });
+  }));
+  return { n, dupes };
 }
-function guestsOf(ev, log) { return guestsFrom(ev.questions, log.map(answersOf)); }
+function guestsFrom(questions, answersList, regNames) { const g = guestInfo(questions, answersList, regNames); return g ? g.n : null; }
+function guestsOf(ev, log) { return guestInfo(ev.questions, log.map(answersOf), log.map(r => r[3])); }
 
 function cleanEventInput(ev) {
   const title = String(ev.title || '').trim();
