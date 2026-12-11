@@ -371,6 +371,9 @@ const ZH_NUM = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7,
 function countPeople(v) {
   v = String(v || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
   if (!v || NONE_RE.test(v)) return 0;
+  // 編號名單「2.劉王郁涵 3.劉新獻 …」：數名字，不能把編號加起來
+  const listed = v.replace(/(^|[\s,，、;；])\d{1,3}\s*[.．、)）]\s*/g, '$1 ');
+  if (listed !== v) return Math.min(listed.split(/[、,，\/;；\s]+/).filter(x => x && !/^\d+$/.test(x)).length, 99);
   const nums = v.match(/\d+/g);
   if (nums) return Math.min(/歲/.test(v) ? (v.match(/歲/g) || []).length : nums.reduce((s, n) => s + +n, 0), 99); // 「小孩3歲、5歲」算 2 人
   const zh = v.match(/^([一二兩三四五六七八九十])\s*(位|個|人|名)?/);
@@ -553,6 +556,9 @@ function listEvents(user) {
 
 function answersOf(r) { return parseJson(r[7], []) || []; }
 
+/** 接龍卡用：每人一列 [姓名, 回答1, 回答2…]（空的回答也保留位置，網頁才能標出是哪一題） */
+function rollRows(log) { return log.map(r => [String(r[3])].concat(answersOf(r))); }
+
 /** 接龍上的一行：「簡晨光，三杯雞」 */
 function rollLine(r) { return [String(r[3])].concat(answersOf(r).filter(Boolean)).join('，'); }
 
@@ -687,7 +693,7 @@ function register(user, eventId, answers) {
     if (user.displayName && data[idx][3] !== user.displayName) rs.getRange(idx + 1, 4).setValue(user.displayName);
 
     const mine = log.find(r => String(r[5]) === user.userId);
-    if (mine) return { ok: true, status: 'already', name, event: withStats(ev, log), names: lines(), answers: answersOf(mine) };
+    if (mine) return { ok: true, status: 'already', name, event: withStats(ev, log), names: lines(), rows: rollRows(log), answers: answersOf(mine) };
     if (state !== 'open') return { ok: true, status: state, name, event: withStats(ev, log) };
     if (ev.questions.length && !Array.isArray(answers)) return { ok: true, status: 'need_answers', name, event: withStats(ev, log) };
 
@@ -695,7 +701,7 @@ function register(user, eventId, answers) {
     const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, safeSheetText(readable), JSON.stringify(ans)];
     sheet(SH.LOG).appendRow(entry);
     log.push(entry);
-    return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines() };
+    return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines(), rows: rollRows(log) };
   });
 }
 
@@ -831,7 +837,7 @@ function updateAnswers(user, eventId, answers) {
         const { ans, readable } = cleanAnswers(ev, answers);
         sh.getRange(i + 1, 7, 1, 2).setValues([[safeSheetText(readable), JSON.stringify(ans)]]);
         const log = logOf(ev.id);
-        return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine) };
+        return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine), rows: rollRows(log) };
       }
     }
     return { ok: true, status: 'not_registered', event: withStats(ev) };
@@ -849,7 +855,7 @@ function cancel(user, eventId) {
       if (String(data[i][1]) === ev.id && String(data[i][5]) === user.userId) {
         sh.deleteRow(i + 1);
         const log = logOf(ev.id);
-        return { ok: true, status: 'cancelled', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine) };
+        return { ok: true, status: 'cancelled', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine), rows: rollRows(log) };
       }
     }
     return { ok: true, status: 'not_registered', event: withStats(ev) };

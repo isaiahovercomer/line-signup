@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.65.1';
+const APP_VERSION = '1.66.0';
 const APP_DATE = '2026/12/11';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1100,7 +1100,8 @@ async function memberFlow(eventId) {
 
 function showResult(r, eventId, redraw = false) {
   languageRedraw = () => showResult(r, eventId, true);
-  const ev = r.event || {};
+  // 後端有給每人每題的回答（rows）時，接龍卡就能分題顯示「帶菜：蛋糕」「同行：…」
+  const ev = r.rows ? { ...(r.event || {}), rollRows: r.rows } : (r.event || {});
   if (ev.title) document.title = ev.title;
   const done = (stamp, cls, line, sub) => { view(`<section class="solo">
       ${ticket(ev, `<div class="result-msg"><p>${line}</p>${sub ? `<p class="muted">${sub}</p>` : ''}<p class="posted" id="posted" hidden></p></div>`,
@@ -3326,6 +3327,9 @@ const ZH_NUM = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7,
 function countPeople(v) {
   v = String(v || '').trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
   if (!v || NONE_RE.test(v)) return 0;
+  // 編號名單「2.劉王郁涵 3.劉新獻 …」：數名字，不能把編號加起來
+  const listed = v.replace(/(^|[\s,，、;；])\d{1,3}\s*[.．、)）]\s*/g, '$1 ');
+  if (listed !== v) return Math.min(listed.split(/[、,，\/;；\s]+/).filter(x => x && !/^\d+$/.test(x)).length, 99);
   const nums = v.match(/\d+/g);
   if (nums) return Math.min(/歲/.test(v) ? (v.match(/歲/g) || []).length : nums.reduce((s, n) => s + +n, 0), 99); // 「小孩3歲、5歲」算 2 人
   const zh = v.match(/^([一二兩三四五六七八九十])\s*(位|個|人|名)?/);
@@ -3433,14 +3437,30 @@ function claimRollSections(ev, t, maxPer, names) {
   });
 }
 
+/** 題目的短標籤：「我可以預備的食物？」→「我可以預備的食物」 */
+const qLabel = q => qText(q).replace(/[？?：:+＋\s]+$/, '').slice(0, 14);
 function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
   const t = themeOf(ev);
   if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
-  const n = names.length;
-  const MAX = 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
-  const rows = names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
-    { type: 'text', text: `${i + 1}.`, size: 'md', weight: 'bold', color: t.btn, flex: 1, align: 'end' },
-    { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
+  const qs = ev.questions || [];
+  const data = Array.isArray(ev.rollRows) && ev.rollRows.length ? ev.rollRows : null;
+  // 有兩題以上有人回答：每個人底下分行標出是哪一題的回答，不再全部接在名字後面
+  const answeredQs = data ? qs.map((q, i) => data.some(r => String(r[i + 1] || '').trim()) ? i : -1).filter(i => i >= 0) : [];
+  const labeled = data && answeredQs.length >= 2;
+  const n = labeled ? data.length : names.length;
+  const MAX = labeled ? 40 : 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
+  const numCell = i => ({ type: 'text', text: `${i + 1}.`, size: 'md', weight: 'bold', color: t.btn, flex: 1, align: 'end' });
+  const rows = labeled
+    ? data.slice(0, MAX).map((r, i) => ({ type: 'box', layout: 'horizontal', spacing: 'md', contents: [
+        { ...numCell(i), gravity: 'top' },
+        { type: 'box', layout: 'vertical', flex: 8, spacing: 'xs', contents: [
+          { type: 'text', text: String(r[0] || '').slice(0, 30), size: 'md', weight: 'bold', color: t.ink, wrap: true },
+          ...answeredQs.filter(k => String(r[k + 1] || '').trim()).map(k => ({ type: 'text', wrap: true, size: 'sm', contents: [
+            { type: 'span', text: `${qLabel(qs[k])}：`, color: t.muted },
+            { type: 'span', text: String(r[k + 1]).trim().slice(0, 120), color: t.ink } ] })) ] } ] }))
+    : names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+        numCell(i),
+        { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
   if (n > MAX) rows.push({ type: 'text', text: tf('cardRemaining',{n:n-MAX}), size: 'sm', color: t.muted, margin: 'md' });
   // 時間、地點也放在接龍卡上，不用再滑上去找原本的圖卡
   const rollMeta = [];
