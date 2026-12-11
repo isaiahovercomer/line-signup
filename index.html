@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.65.0';
+const APP_VERSION = '1.65.1';
 const APP_DATE = '2026/12/11';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -1069,13 +1069,15 @@ function rememberEvent(ev) {
   if (!ev || !ev.id || DEMO) return;
   try { const m = JSON.parse(localStorage.getItem(EV_KEY) || '{}'); delete m[ev.id]; m[ev.id] = ev; const k = Object.keys(m); k.slice(0, Math.max(0, k.length - 10)).forEach(x => delete m[x]); localStorage.setItem(EV_KEY, JSON.stringify(m)); } catch (e) {}
 }
-const isClaimListEvent = ev => !!(ev && (ev.claimList || (ev.claims && ev.claims.length)));
+// 只看活動本身有沒有打開「認領表模式」；手機裏暫存的舊名單（claims）不能讓沒打開的活動變成認領表
+const isClaimListEvent = ev => !!(ev && (ev.claimList !== undefined ? ev.claimList : (ev.claims && ev.claims.length)));
 async function refreshEvent(ev) {
   if (DEMO || !ev || !ev.id) return ev;
   try {
     const { event } = await api('event', { eventId: ev.id });
     if (!event) return ev;
     const merged = Object.assign({}, ev, event);
+    if (!event.claimList) delete merged.claims; // 認領表模式關掉後，別留著舊的認領名單
     rememberEvent(merged);
     return merged;
   } catch (e) { return ev; }
