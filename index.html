@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.66.0';
+const APP_VERSION = '1.66.1';
 const APP_DATE = '2026/12/11';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -3439,6 +3439,9 @@ function claimRollSections(ev, t, maxPer, names) {
 
 /** 題目的短標籤：「我可以預備的食物？」→「我可以預備的食物」 */
 const qLabel = q => qText(q).replace(/[？?：:+＋\s]+$/, '').slice(0, 14);
+/** 每一題的回答各用一種顏色（在米白底上都夠深，長者看得清楚） */
+const Q_COLORS = ['#B5482A', '#1F7A63', '#6A4C9C', '#9A6A0A', '#2F5D9E', '#9C3F6B'];
+const qColor = k => Q_COLORS[k % Q_COLORS.length];
 function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
   const t = themeOf(ev);
   if (isClaimListEvent(ev)) return buildClaimRollFlex(ev, names, who, verb, t);
@@ -3447,7 +3450,7 @@ function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
   // 有兩題以上有人回答：每個人底下分行標出是哪一題的回答，不再全部接在名字後面
   const answeredQs = data ? qs.map((q, i) => data.some(r => String(r[i + 1] || '').trim()) ? i : -1).filter(i => i >= 0) : [];
   const labeled = data && answeredQs.length >= 2;
-  const n = labeled ? data.length : names.length;
+  const n = data ? data.length : names.length;
   const MAX = labeled ? 40 : 80; // LINE 圖卡有 30KB 上限，超過的人數另外標示
   const numCell = i => ({ type: 'text', text: `${i + 1}.`, size: 'md', weight: 'bold', color: t.btn, flex: 1, align: 'end' });
   const rows = labeled
@@ -3455,12 +3458,20 @@ function buildRollFlex(ev, names, who, verb = tr('signedUpVerb')) {
         { ...numCell(i), gravity: 'top' },
         { type: 'box', layout: 'vertical', flex: 8, spacing: 'xs', contents: [
           { type: 'text', text: String(r[0] || '').slice(0, 30), size: 'md', weight: 'bold', color: t.ink, wrap: true },
-          ...answeredQs.filter(k => String(r[k + 1] || '').trim()).map(k => ({ type: 'text', wrap: true, size: 'sm', contents: [
-            { type: 'span', text: `${qLabel(qs[k])}：`, color: t.muted },
-            { type: 'span', text: String(r[k + 1]).trim().slice(0, 120), color: t.ink } ] })) ] } ] }))
-    : names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
-        numCell(i),
-        { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
+          ...answeredQs.filter(k => String(r[k + 1] || '').trim()).map((k, j) => ({ type: 'text', wrap: true, size: 'sm', contents: [
+            { type: 'span', text: `${qLabel(qs[k])}：`, color: qColor(answeredQs.indexOf(k)) },
+            { type: 'span', text: String(r[k + 1]).trim().slice(0, 120), color: qColor(answeredQs.indexOf(k)), weight: 'bold' } ] })) ] } ] }))
+    : data
+      // 只有一題有人回答：同一行「名字（粗體）＋回答（彩色）」
+      ? data.slice(0, MAX).map((r, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+          numCell(i),
+          { type: 'text', wrap: true, flex: 8, size: 'md', contents: [
+            { type: 'span', text: String(r[0] || '').slice(0, 30), weight: 'bold', color: t.ink },
+            ...qs.map((q, k) => String(r[k + 1] || '').trim() ? [{ type: 'span', text: '，', color: t.muted }, { type: 'span', text: String(r[k + 1]).trim().slice(0, 60), color: qColor(0) }] : []).flat(),
+            ...(qs.some((q, k) => String(r[k + 1] || '').trim()) ? [] : [{ type: 'span', text: ' ', color: t.muted }]) ] } ] }))
+      : names.slice(0, MAX).map((x, i) => ({ type: 'box', layout: 'baseline', spacing: 'md', contents: [
+          numCell(i),
+          { type: 'text', text: String(x).slice(0, 60), size: 'md', color: t.ink, wrap: true, flex: 8 } ] }));
   if (n > MAX) rows.push({ type: 'text', text: tf('cardRemaining',{n:n-MAX}), size: 'sm', color: t.muted, margin: 'md' });
   // 時間、地點也放在接龍卡上，不用再滑上去找原本的圖卡
   const rollMeta = [];
