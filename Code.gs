@@ -75,6 +75,7 @@ function doPost(e) {
         case 'markReminded': own(); out = { ok: true, event: markReminded(req.eventId, req.offsets) }; break;
         case 'deleteTemplate': out = { ok: true, templates: deleteTemplate(user, req.title) }; break;
         case 'updateEvent':  own(); out = { ok: true, event: updateEvent(req.eventId, req.event || {}) }; break;
+        case 'roll':         out = { ok: true, ...rollView(req.eventId) }; break; // 轉傳時附上目前接龍名單（要登入 LINE，內容和群組裡的接龍卡相同）
         case 'eventDetail':  own(); out = { ok: true, ...eventDetail(req.eventId) }; break;
         case 'setOpen':      own(); out = { ok: true, event: setOpen(req.eventId, !!req.open) }; break;
         case 'deleteEvent':  own(); out = { ok: true, removed: deleteEvent(req.eventId) }; break;
@@ -365,7 +366,7 @@ function claimLists(ev, log) {
 }
 
 /* 「同行人數」「帶幾位家人」「兒童姓名」這類題目：換算成人數，加到總人數 */
-const GUEST_RE = /同行|攜伴|攜眷|陪同|朋友|家人|眷屬|親友|配偶|兒童|小孩|孩子|子女|帶.{0,4}(人|誰|幾)|人數|幾位|幾人/;
+const GUEST_RE = /同行|攜伴|攜眷|陪同|朋友|家人|眷屬|親友|配偶|兒童|小孩|孩子|子女|帶.{0,4}(人|誰|幾)|人數|幾位|幾人|邀約|邀請.{0,6}(人|誰|姓名|名字)|一[起同](參加|來|出席)/;
 const NONE_RE = /^(無|沒有|没有|沒|不|否|免|0|-|—|－|x|n\/?a|none|no)$/i;
 const ZH_NUM = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 // 「大人2」「小孩3歲」「3位」「兩人」這種是在講人數，不是名字
@@ -603,6 +604,12 @@ function listEvents(user) {
 function answersOf(r) { return parseJson(r[7], []) || []; }
 
 /** 接龍卡用：每人一列 [姓名, 回答1, 回答2…]（空的回答也保留位置，網頁才能標出是哪一題） */
+function rollView(id) {
+  const ev = getEvent(id);
+  if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
+  const log = logOf(id);
+  return { event: withStats(ev, log), rows: rollRows(log) };
+}
 function rollRows(log) { return log.map(r => [String(r[3])].concat(answersOf(r))); }
 
 /** 接龍上的一行：「簡晨光，三杯雞」 */
