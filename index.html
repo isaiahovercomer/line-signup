@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.66.5';
+const APP_VERSION = '1.66.6';
 const APP_DATE = '2026/12/13';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -2127,6 +2127,7 @@ function renderEdit(id) {
   };
   view(`
     <div class="subbar"><button class="back" id="back">‹ ${t('extra17')}</button><h1>${t('editEvent')}</h1><span></span></div>
+    ${ev.count > 0 && !ev.plan ? `<p class="note" style="margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--paper-2, #f3efe6);line-height:1.6">${tf('editKeepAnswers', {n: ev.count})}</p>` : ''}
     ${eventForm(editDraft)}
     <div class="dock"><div class="inner"><button class="btn ink" id="save">${t('saveChanges')}</button></div></div>`);
   bindEventForm(editDraft);

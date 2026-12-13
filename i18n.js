@@ -175,3 +175,5 @@ Object.assign(I18N.zh,{outreachJoinTitle:'這是開展隊的開展時段',outrea
 Object.assign(I18N.en,{outreachJoinTitle:'These are outreach team sessions',outreachJoinHelp:'Join the outreach team and you will be added to the {n} sessions you signed up for, so you can record the outreach together.',outreachJoinBtn:'⛳ Join the outreach team'});
 Object.assign(I18N.zh, { guestDupes: '重複的名字只算一次：{names}' });
 Object.assign(I18N.en, { guestDupes: 'Names listed twice were counted once: {names}' });
+Object.assign(I18N.zh, { editKeepAnswers: '已有 {n} 人登記。題目可以隨時新增、修改文字、調整或刪除，已登記的回答會跟著原本的題目，不會洗掉，也不會跑位。新加的題目，之前登記的人那一格先空白，他們再按一次圖卡的登記按鈕，選「修改我的回答」就能補填。刪掉的題目，回答仍留在試算表，之後加回同樣的題目，原本的回答也會回來。' });
+Object.assign(I18N.en, { editKeepAnswers: '{n} people have signed up. You can add, reword, reorder or delete questions at any time. Existing answers stay with their original questions and are never erased or shifted. For new questions, earlier registrants can tap the card again and choose "Edit my answers". Answers to deleted questions stay in the spreadsheet and return if the same question is added back.' });
