@@ -609,8 +609,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.66.6';
-const APP_DATE = '2026/12/13';
+const APP_VERSION = '1.67.0';
+const APP_DATE = '2026/12/14';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -3266,8 +3266,17 @@ const flexButton = (label, ev, opts = {}) => { const t = themeOf(ev); return { t
     { type: 'button', style: 'primary', color: t.btn, height: 'sm', flex: 1,
       action: { type: 'uri', label: String(label).slice(0, 20), uri: liffUrl(ev.id) } } ] },
   // LINE 不一定能長按轉傳這類圖卡，所以附一個轉傳連結；接龍卡帶 roll=1，轉傳時仍用認領名單卡
+  // 從開展隊產生的認領表：多一個「進入開展隊頁面」，認領過的人隨時可以從圖卡進開展隊、加入新的時段
+  ...(outreachLinkOf(ev) ? [{ type: 'button', style: 'secondary', height: 'sm', margin: 'md',
+    action: { type: 'uri', label: tr('cardOutreach'), uri: outreachLinkOf(ev) } }] : []),
   { type: 'button', style: 'link', height: 'sm', color: t.muted, margin: 'sm',
     action: { type: 'uri', label: tr('cardShare'), uri: shareUrl(ev.id) + (opts.roll ? '&roll=1' : '') } } ] }; };
+/** 認領表說明裡的開展隊加入連結（沒有就回空字串） */
+function outreachLinkOf(ev) {
+  if (!isClaimListEvent(ev)) return '';
+  const m = String(ev.desc || '').match(/https:\/\/liff\.line\.me\/2012412693-u3yd2OOT\?join=([A-Za-z0-9]+)/);
+  return m ? `https://liff.line.me/2012412693-u3yd2OOT?join=${m[1]}` : '';
+}
 
 function buildFlex(ev) {
   const t = themeOf(ev);
@@ -3432,7 +3441,8 @@ function outreachJoinHtml(ev, r) {
   const y = +((String(ev.start || '').match(/^(\d{4})/) || [])[1] || new Date().getFullYear());
   const url = `https://liff.line.me/${OUTREACH_LIFF}?join=${m[1]}&cl=${b64uJson({ y, s: mine.map(x => x.slot), n: mine[0].name })}`;
   return `<div class="outreach-join"><p><b>${t('outreachJoinTitle')}</b></p><p class="muted">${tf('outreachJoinHelp', { n: mine.length })}</p>
-    <a class="btn send" href="${esc(url)}" ${inLineApp() ? '' : 'target="_blank" rel="noopener"'}>${t('outreachJoinBtn')}</a></div>`;
+    <a class="btn send" href="${esc(url)}" ${inLineApp() ? '' : 'target="_blank" rel="noopener"'}>${t('outreachJoinBtn')}</a>
+    <p class="muted small" style="margin:10px 0 0">${t('outreachHomeTip')}</p></div>`;
 }
 /** 開展隊 → 認領表：開展隊勾選的時段帶進來，變成認領表模式的新活動草稿 */
 function applyOutreachPrefill() {
