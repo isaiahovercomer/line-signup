@@ -511,7 +511,31 @@ function createEvent(user, input) {
   if (ev.plan) ensurePlanHeader();
   if (ev.claimList) ensureClaimHeader();
   sheet(SH.EVENTS).appendRow(row);
-  return withStats(rowToEvent(row), []);
+  // 從開展隊產生的認領表：已經在時段裡的隊員先列上去（每人一筆登記，本人之後打開可以再修改、加時段）
+  const log = [];
+  if (ev.claimList) preClaimRows(input.preClaims, ev.questions).forEach(p => {
+    const { ans, readable } = cleanAnswers(ev, p.answers);
+    log.push([new Date(), id, ev.title, p.name, '', p.uid, safeSheetText(readable), JSON.stringify(ans)]);
+  });
+  if (log.length) { const sh = sheet(SH.LOG); sh.getRange(sh.getLastRow() + 1, 1, log.length, log[0].length).setValues(log); }
+  return withStats(rowToEvent(row), log);
+}
+
+/** 開展隊帶進來的「已在時段裡的隊員」：[{ n: 名字, u: LINE userId, q: [題目 id...] }] → 每人一份回答（名字填在他所在的時段題） */
+function preClaimRows(list, qs) {
+  if (!Array.isArray(list)) return [];
+  const seen = {}, out = [];
+  list.slice(0, 80).forEach(x => {
+    const name = String((x && x.n) || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 40);
+    if (!name) return;
+    const uid = /^U[0-9a-f]{32}$/.test(String(x.u || '')) ? String(x.u) : '';
+    const key = uid || 'n:' + name;
+    if (seen[key]) return; seen[key] = true;
+    const ids = (Array.isArray(x.q) ? x.q : []).map(String);
+    const answers = qs.map(q => !(q.options || []).length && ids.indexOf(String(q.id)) >= 0 ? name : '');
+    if (answers.some(Boolean)) out.push({ name, uid, answers });
+  });
+  return out;
 }
 
 function updateEvent(id, input) {

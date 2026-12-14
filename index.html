@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.67.0';
+const APP_VERSION = '1.68.0';
 const APP_DATE = '2026/12/14';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -771,7 +771,9 @@ async function demoApi(action, d) {
     }
     case 'createEvent': {
       const e = { ...d.event, date: fmtRange(d.event.start, d.event.end) || d.event.date, id: 'E' + Date.now(), open: true, capacity: +d.event.capacity || 0 };
-      demo.events.unshift(e); return { ok: true, event: demoEvent(e) };
+      demo.events.unshift(e);
+      if (e.claimList && (d.event.preClaims || []).length) demo.log[e.id] = d.event.preClaims.map(x => ['12/14 22:30', x.n, '', (e.questions || []).map(q => x.q.includes(q.id) && !(q.options || []).length ? x.n : '')]);
+      return { ok: true, event: demoEvent(e) };
     }
     case 'updateEvent': { const e = find(d.eventId); Object.assign(e, d.event, { date: fmtRange(d.event.start, d.event.end) || d.event.date, capacity: +d.event.capacity || 0 }); return { ok: true, event: demoEvent(e) }; }
     case 'setOpen': { const e = find(d.eventId); e.open = d.open; return { ok: true, event: demoEvent(e) }; }
@@ -1461,10 +1463,21 @@ function eventForm(d) {
       <div class="chips" id="q-chips"></div>
       <label class="pl-switch" id="claim-list-row"><input type="checkbox" id="claim-list" ${d.claimList ? 'checked' : ''}><i></i><span data-i18n="claimMode">認領表模式（公開各題已填的名字）</span></label>
       <div class="help" data-i18n="claimHelp">打開後，填寫頁會在每個自由填寫題下面列出大家填的名字（不會顯示電話）。適合時段認領。</div>
+      ${preClaimNote(d)}
     </div>`;
 }
 
+/** 開展隊帶進來、已在時段裡的隊員：發送後先列在接龍上 */
+function preClaimNote(d) {
+  const list = (d.preClaims || []).filter(x => x.q.some(id => (d.questions || []).some(q => q.id === id)));
+  if (!list.length || d.id) return '';
+  return `<div class="outreach-join pre-claims" id="pre-claims"><p><b>${tf('preClaimsTitle', { n: list.length })}</b></p>
+    <p class="muted small">${t('preClaimsHelp')}</p>
+    <p class="small">${d.questions.map(q => { const names = list.filter(x => x.q.includes(q.id)).map(x => esc(x.n)); return names.length ? `<b>${esc(qText(q))}</b>：${names.join('、')}` : ''; }).filter(Boolean).join('<br>')}</p>
+    <button type="button" class="btn plain small" id="pre-claims-off">${t('preClaimsOff')}</button></div>`;
+}
 function bindEventForm(d) {
+  if ($('pre-claims-off')) $('pre-claims-off').onclick = () => { d.preClaims = []; $('pre-claims').remove(); toast(t('preClaimsRemoved')); };
   document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => {
     d[el.dataset.k] = el.value;
     if (el.dataset.k === 'image') $('img-clear').hidden = !d.image;
@@ -3453,6 +3466,9 @@ function applyOutreachPrefill() {
     if (!slots.length) return false;
     draft = { ...blankDraft(), title: String(p.title || '').slice(0, 60), place: String(p.place || '').slice(0, 80), desc: String(p.desc || '').slice(0, 500),
       start: p.start || '', end: p.end || '', questions: slots.map(q => ({ id: newQid(), q, type: 'text', optionsText: '' })), claimList: true, kind: 'simple' };
+    // 已經在開展時段裡的隊員：[[名字, LINE userId, [時段序號...]]]，發送時先列在接龍上
+    draft.preClaims = (Array.isArray(p.pre) ? p.pre : []).slice(0, 80).map(x => ({ n: String((x && x[0]) || '').trim().slice(0, 40), u: String((x && x[1]) || ''),
+      q: (Array.isArray(x && x[2]) ? x[2] : []).map(i => draft.questions[+i] && draft.questions[+i].id).filter(Boolean) })).filter(x => x.n && x.q.length);
     TAB = 'new';
     const q = new URLSearchParams(location.search); q.delete('prefill');
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
