@@ -1,6 +1,6 @@
 # LINE簡易活動登記建立平台：交接報告
 
-> 更新：2026-11-25。下次開新對話時，把這份檔案附上（或請 Claude 讀 repo 裡的 `HANDOFF.md`）就能接著做。
+> 更新：2026-12-24。下次開新對話時，把這份檔案附上（或請 Claude 讀 repo 裡的 `HANDOFF.md`）就能接著做。
 
 ---
 
@@ -30,6 +30,17 @@
 - 簡晨光目前的設定：「2026年九、十會所聚會安排」，主日預備聚會 2 週、事奉交通 1 週，每週二早上 8 點。
 - 別人的試算表要讓平台讀到：共用設成「知道連結的任何人」；要讓大家點紅字填名字：設成「編輯者」。
 
+### 4. 訓練人數回報（2026-12-24 加入，v1.69.0）
+- 用途：半年度訓練禱研背講，各場地在 LINE 裡回報這一班的人數，同一個照顧區的各場地自動加總，寫進統計試算表對應的格子。
+- 入口：圖卡連結 `https://liff.line.me/<LIFF_ID>?psrp=<班>`（`?psrp=` 空白＝自動跳到今天這一班；可加 `&d=照顧區&v=場地` 指定對象、`&p=1` 直接看進度）。管理員在「已發布」最上面有「📊 訓練人數回報」入口。
+- 前端在 `psrp.js`（ES module，網址帶 `?psrp` 時才由 index.html 動態載入，畫在 Shadow DOM 裡，配色沿用平台）。分頁：回報／進度／發圖卡／管理（管理員）。
+- 後端在 `Code.gs` 最下面的 `PSRP` 區塊，`action: 'psrp'` 再用 `op` 分派。資料存在平台試算表的「訓練回報、訓練異動、訓練場地、訓練設定」四個工作表。
+- 統計表是哪一份、寫入哪個分頁，記在「訓練設定」工作表（不寫在程式裡）；管理頁可以換。下一次訓練建好新分頁後，到管理頁把「寫入的分頁」換過去就能用。
+- 要填哪些格子是讀統計表的標題列判斷的：「照顧區/基數/青職基數」那一列是欄位，上一列是班，再上一列是篇；佔基數比、總數、平均、公式格都不會被當成要填的。
+- 人數算法：總人數＝青職＋社區（含大專）；兒童家長是其中的人數，不另外加。回報頁、完成畫面、進度表、圖卡上都有這句說明。
+- 有回報紀錄的格子以回報紀錄為準（直接改統計表會在下次回報時被加總蓋掉）；管理頁有「依回報紀錄重寫統計表」。
+- 測試：`node tests/psrp_layout.test.js <統計表 JSON>`、`node tests/psrp_backend.test.js <統計表 JSON>`、`python3 tests/psrp_shots.py`；預覽 `index.html?demo&psrp&notour`（`&pv=first|done|empty`、`&today=2026-12-30&hour=20`、`&tab=progress|send|admin`）。
+
 ---
 
 ## 二、架構與帳號
@@ -53,8 +64,8 @@
 ## 三、怎麼改、怎麼部署
 
 1. 改 `index.html`／`Code.gs`（單一檔案）。用預覽模式測：`index.html?demo&notour`；登記端 `?demo=member|bind|answer|already|full`；填名字頁 `?demo=wk`。Playwright 截圖 390×844。
-2. 測試：`node tests/backend/personas.test.js`（後端人物情境，模擬試算表執行 Code.gs）、`python3 tests/fe_personas.py`（前端發布者／成員操作）、`tests/i18n_*.py`。
-3. **前端**：正式站是 Cloudflare Pages `line-signup.pages.dev`（push 到 GitHub 不會自動上線）。打包 `index.html i18n.js sw.js manifest.webmanifest _headers icons img` 成 zip，用 Claude in Chrome 到 Cloudflare → Workers & Pages → line-signup → Create deployment 上傳，Save and deploy。上線後檢查首頁 `APP_VERSION`。
+2. 測試：`node tests/backend/personas.test.js`（後端人物情境，模擬試算表執行 Code.gs）、`python3 tests/fe_personas.py`（前端發布者／成員操作）、`tests/i18n_*.py`。訓練人數回報另有 `tests/psrp_*`（見上面第 4 點）。
+3. **前端**：正式站是 Cloudflare Pages `line-signup.pages.dev`（push 到 GitHub 不會自動上線）。打包 `index.html i18n.js psrp.js sw.js manifest.webmanifest _headers icons img` 成 zip，用 Claude in Chrome 到 Cloudflare → Workers & Pages → line-signup → Create deployment 上傳，Save and deploy。上線後檢查首頁 `APP_VERSION`。
 4. **後端**：用 Claude in Chrome 開 Apps Script 專案 `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`。先比對線上程式碼和 repo 上一版是否相同（不同代表有別的改動，先別覆蓋），再把 raw.githubusercontent 的新 Code.gs 放進編輯器、Ctrl+S，部署 → 管理部署作業 → 鉛筆 → 建立新版本 → 部署（網址不變）。
    改版號：`sh scripts/bump-version.sh [patch|major]`。修正紀錄寫進 `CHANGELOG.md`。
 5. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。

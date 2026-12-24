@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.68.1';
+const APP_VERSION = '1.69.0';
 const APP_DATE = '2026/12/24';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -844,7 +844,7 @@ async function main() {
   try {
     if (PARAMS.has('install')) return installFlow(); // 安裝說明頁不需要登入
     if (DEMO) addDemoMeeting();
-    const platformRoute = !['event', 'share', 'mydata', 'install', 'plan', 'wk'].some(k => PARAMS.has(k)) && !(DEMO && PARAMS.get('demo'));
+    const platformRoute = !['event', 'share', 'mydata', 'install', 'plan', 'wk', 'psrp'].some(k => PARAMS.has(k)) && !/psrp/.test(PARAMS.get('liff.state') || '') && !(DEMO && PARAMS.get('demo'));
     // 已有通行證：不用等 LINE 初始化，馬上開始抓資料
     if (platformRoute && (DEMO || getSession())) BOOT = fetchBoot();
     // 平台：有通行證又有上次的資料 → 先畫出來，LINE 在背景初始化，不用等
@@ -862,6 +862,8 @@ async function main() {
       if (getSession()) EARLY_REG = api('register', { eventId: evId });
       else api('event', { eventId: evId }).then(r => { if (r.event && !RESULT_SHOWN) { rememberEvent(r.event); paintPending(r.event); } }).catch(() => {});
     }
+    // 訓練人數回報（?psrp）：有通行證就先把頁面畫出來，LINE 在背景初始化
+    if (!DEMO && PARAMS.has('psrp') && getSession()) { await psrpFlow(liff.init({ liffId: LIFF_ID }).catch(e => console.warn(e))); return; }
     if (!DEMO) {
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn() && !getSession()) { liff.login({ redirectUri: location.href }); return; }
@@ -872,6 +874,7 @@ async function main() {
     const shareId = new URLSearchParams(location.search).get('share');
     const planId = PARAMS.get('plan') || (DEMO && PARAMS.get('demo') === 'plan' ? 'E4' : '');
     if (PARAMS.has('mydata')) await myDataFlow();
+    else if (new URLSearchParams(location.search).has('psrp')) await psrpFlow();
     else if (PARAMS.has('wk') || (DEMO && PARAMS.get('demo') === 'wk')) await weeklyClaimFlow();
     else if (planId) await planFlow(planId);
     else if (shareId) await forwardFlow(shareId);
@@ -1850,7 +1853,7 @@ function isPast(e) {
   return e.state === 'ended';
 }
 
-function renderSent() { renderSentList(); addWeeklyEntry(); }
+function renderSent() { renderSentList(); addWeeklyEntry(); addPsrpEntry(); }
 function renderSentList() {
   const panel = $('panel');
   if (!EVENTS.length) {
@@ -2895,6 +2898,24 @@ function buildMeetingFlex(ev) {
   }
   const contents = bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles };
   return { type: 'flex', altText: `${tr('meetingSchedule')}: ${ev.title}`.slice(0, 400), contents };
+}
+
+/* ================= 訓練人數回報（?psrp）=================
+   各場地回報訓練禱研背講人數、自動加總寫進統計表。這一頁的程式在 psrp.js，用到才下載；後端在 Code.gs 的 PSRP 區塊。
+   入口：圖卡上的連結（https://liff.line.me/<LIFF_ID>?psrp=班），管理員另外可以從「已發布」最上面進去。 */
+Object.assign(I18N.zh, { psrpEntry: '訓練人數回報', psrpEntryHelp: '各場地回報禱研背講人數，自動加總寫進統計表' });
+Object.assign(I18N.en, { psrpEntry: 'Training attendance', psrpEntryHelp: 'Venues report attendance; district totals go into the statistics sheet' });
+async function psrpFlow(liffReady) {
+  const m = await import(`./psrp.js?v=${APP_VERSION}`);
+  languageRedraw = () => m.setLang(lang); // 右上角切換語言時，這一頁跟著重畫
+  await m.start({ mount: $app, liffId: LIFF_ID, gasUrl: GAS_URL, demo: DEMO, lang, liffReady });
+}
+function addPsrpEntry() {
+  if (SELECTING || !$('panel') || !ME || !ME.isAdmin || $('psrp-entry')) return;
+  const html = `<button class="weekly-entry" id="psrp-entry"><span class="ico" aria-hidden="true">📊</span>
+    <span><b>${t('psrpEntry')}</b><small>${t('psrpEntryHelp')}</small></span><span class="go" aria-hidden="true">›</span></button>`;
+  if ($('weekly-entry')) $('weekly-entry').insertAdjacentHTML('afterend', html); else $('panel').insertAdjacentHTML('afterbegin', html);
+  $('psrp-entry').onclick = () => { location.href = `${location.pathname}?psrp${DEMO ? '&demo&notour' : ''}`; };
 }
 
 /* ================= 每週聚會提醒（每個人都能設定） =================
