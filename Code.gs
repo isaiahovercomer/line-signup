@@ -59,10 +59,10 @@ function doPost(e) {
       const admin = () => requirePublisher(user);              // 只有「發布者」工作表裡的管理員
       const own = () => requireOwner(user, req.eventId);       // 活動建立者或管理員
       switch (req.action) {
-        case 'register':     out = register(user, req.eventId, req.answers); break;
-        case 'bind':         out = bind(user, req.eventId, req.name, req.phone, req.answers); break;
+        case 'register':     out = register(user, req.eventId, req.answers, req.qids); break;
+        case 'bind':         out = bind(user, req.eventId, req.name, req.phone, req.answers, req.qids); break;
         case 'cancel':       out = cancel(user, req.eventId); break;
-        case 'updateAnswers': out = updateAnswers(user, req.eventId, req.answers); break;
+        case 'updateAnswers': out = updateAnswers(user, req.eventId, req.answers, req.qids); break;
         case 'myData':       out = { ok: true, ...myData(user) }; break;
         case 'deleteMyData': out = { ok: true, ...deleteMyData(user) }; break;
         case 'session':      out = { ok: true, ...createSession(user) }; break;
@@ -131,7 +131,7 @@ function createSession(user) {
     const sh = sessionSheet();
     const data = sh.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) if (data[i][3] instanceof Date && data[i][3] < now) sh.deleteRow(i + 1); // 順手清掉過期的
-    sh.appendRow([token, user.userId, user.displayName, exp, now]);
+    sh.appendRow([token, user.userId, safeSheetText(user.displayName), exp, now]);
   });
   return { token, expires: exp.getTime() };
 }
@@ -504,8 +504,8 @@ function findEventRow(id) {
 function createEvent(user, input) {
   const ev = cleanEventInput(input);
   const id = 'E' + fmt(new Date(), 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
-  const row = [id, ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button, true,
-    user.displayName + ' (' + user.userId + ')', new Date(), ev.capacity || '', ev.deadline,
+  const row = [id, safeSheetText(ev.title), safeSheetText(ev.date), safeSheetText(ev.place), safeSheetText(ev.desc), ev.image, safeSheetText(ev.button), true,
+    safeSheetText(user.displayName + ' (' + user.userId + ')'), new Date(), ev.capacity || '', ev.deadline,
     ev.start, ev.end, JSON.stringify(ev.questions), ev.theme, ev.remind.join(','), '', '', ev.plan ? JSON.stringify(ev.plan) : '',
     ev.claimList ? true : ''];
   if (ev.plan) ensurePlanHeader();
@@ -515,7 +515,7 @@ function createEvent(user, input) {
   const log = [];
   if (ev.claimList) preClaimRows(input.preClaims, ev.questions).forEach(p => {
     const { ans, readable } = cleanAnswers(ev, p.answers);
-    log.push([new Date(), id, ev.title, p.name, '', p.uid, safeSheetText(readable), JSON.stringify(ans)]);
+    log.push([new Date(), id, safeSheetText(ev.title), safeSheetText(p.name), '', p.uid, safeSheetText(readable), JSON.stringify(ans)]);
   });
   if (log.length) { const sh = sheet(SH.LOG); sh.getRange(sh.getLastRow() + 1, 1, log.length, log[0].length).setValues(log); }
   return withStats(rowToEvent(row), log);
@@ -547,7 +547,7 @@ function updateEvent(id, input) {
     const oldQs = parseJson(f.row[EV.QUESTIONS], []) || [];
     const sig = qs => JSON.stringify(qs.map(q => [q.id || '', qKey(q)]));
     if (sig(oldQs) !== sig(ev.questions)) remapAnswers(id, oldQs, ev.questions);
-    sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button]]);
+    sh.getRange(f.index, EV.TITLE + 1, 1, 6).setValues([[ev.title, ev.date, ev.place, ev.desc, ev.image, ev.button].map(safeSheetText)]);
     sh.getRange(f.index, EV.CAP + 1, 1, 6).setValues([[ev.capacity || '', ev.deadline, ev.start, ev.end, JSON.stringify(ev.questions), ev.theme]]);
     sh.getRange(f.index, EV.REMIND + 1).setValue(ev.remind.join(','));
     if (ev.plan) ensurePlanHeader();
@@ -588,7 +588,7 @@ function saveTemplates(eventRows) {
     for (let i = data.length - 1; i >= 1; i--) {
       if (String(data[i][0]) === uid && String(data[i][1]) === ev.title) { sh.deleteRow(i + 1); data.splice(i, 1); }
     }
-    sh.appendRow([uid, ev.title, body, new Date()]);
+    sh.appendRow([uid, safeSheetText(ev.title), body, new Date()]);
     data.push([uid, ev.title, body, new Date()]);
   });
 }
@@ -716,7 +716,7 @@ function addMember(name, phone) {
     const sh = sheet(SH.ROSTER);
     const at = sh.getLastRow() + 1;
     sh.getRange(at, 2).setNumberFormat('@');
-    sh.getRange(at, 1, 1, 4).setValues([[name, digits, '', '']]);
+    sh.getRange(at, 1, 1, 4).setValues([[safeSheetText(name), digits, '', '']]);
     return listMembers();
   });
 }
@@ -749,7 +749,7 @@ function removeMember(row, name) {
 
 /* ---------- 報名 ---------- */
 /** answers 是依照活動問題順序的回答陣列；活動有問題但還沒收到回答時，回傳 need_answers 請前端顯示問題 */
-function register(user, eventId, answers) {
+function register(user, eventId, answers, qids) {
   return withLock(() => {
     const ev = getEvent(eventId);
     if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
@@ -767,15 +767,15 @@ function register(user, eventId, answers) {
     }
 
     const name = String(data[idx][0]);
-    if (user.displayName && data[idx][3] !== user.displayName) rs.getRange(idx + 1, 4).setValue(user.displayName);
+    if (user.displayName && data[idx][3] !== user.displayName) rs.getRange(idx + 1, 4).setValue(safeSheetText(user.displayName));
 
     const mine = log.find(r => String(r[5]) === user.userId);
     if (mine) return { ok: true, status: 'already', name, event: withStats(ev, log), names: lines(), rows: rollRows(log), answers: answersOf(mine) };
     if (state !== 'open') return { ok: true, status: state, name, event: withStats(ev, log) };
     if (ev.questions.length && !Array.isArray(answers)) return { ok: true, status: 'need_answers', name, event: withStats(ev, log) };
 
-    const { ans, readable } = cleanAnswers(ev, answers);
-    const entry = [new Date(), ev.id, ev.title, name, user.displayName, user.userId, safeSheetText(readable), JSON.stringify(ans)];
+    const { ans, readable } = cleanAnswers(ev, answers, qids);
+    const entry = [new Date(), ev.id, safeSheetText(ev.title), safeSheetText(name), safeSheetText(user.displayName), user.userId, safeSheetText(readable), JSON.stringify(ans)];
     sheet(SH.LOG).appendRow(entry);
     log.push(entry);
     return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines(), rows: rollRows(log) };
@@ -819,9 +819,14 @@ function deleteMyData(user) {
 }
 
 /** 依活動問題整理回答：下拉選單只收選項裡的答案；readable 是給試算表看的「我可以預備：三杯雞｜所屬大區：10大區」 */
-function cleanAnswers(ev, answers) {
+function cleanAnswers(ev, answers, qids) {
+  // 網頁送來每個回答對應的題目編號時，照編號對（成員頁面開著時建立者改了題目順序，也不會對錯題）
+  const byId = {};
+  if (Array.isArray(qids) && Array.isArray(answers)) qids.forEach((id, k) => { if (id) byId[String(id)] = answers[k]; });
+  const useId = Object.keys(byId).length > 0 && qids.every(Boolean) && ev.questions.every(q => q.id); // 舊活動題目沒有編號時，照順序對
   const ans = ev.questions.map((q, i) => {
-    const a = String((answers || [])[i] || '').trim().slice(0, MAX_ANSWER);
+    const raw = useId ? (q.id && byId[q.id] !== undefined ? byId[q.id] : '') : (answers || [])[i];
+    const a = String(raw || '').trim().slice(0, MAX_ANSWER);
     return q.options.length && !q.options.includes(a) ? '' : a;
   });
   const readable = ev.questions.map((q, i) => ans[i] ? q.q.replace(/[？?]\s*$/, '') + '：' + ans[i] : '').filter(Boolean).join('｜');
@@ -903,7 +908,7 @@ function repairShiftedAnswersOnce() {
 }
 
 /** 修改自己的回答：報名順序與時間不變 */
-function updateAnswers(user, eventId, answers) {
+function updateAnswers(user, eventId, answers, qids) {
   return withLock(() => {
     const ev = getEvent(eventId);
     if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
@@ -911,7 +916,7 @@ function updateAnswers(user, eventId, answers) {
     const data = sh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][1]) === ev.id && String(data[i][5]) === user.userId) {
-        const { ans, readable } = cleanAnswers(ev, answers);
+        const { ans, readable } = cleanAnswers(ev, answers, qids);
         sh.getRange(i + 1, 7, 1, 2).setValues([[safeSheetText(readable), JSON.stringify(ans)]]);
         const log = logOf(ev.id);
         return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine), rows: rollRows(log) };
@@ -940,7 +945,7 @@ function cancel(user, eventId) {
 }
 
 /** 第一次報名：用姓名＋手機比對名單並綁定 LINE；名單上沒有就自動加入 */
-function bind(user, eventId, name, phone, answers) {
+function bind(user, eventId, name, phone, answers, qids) {
   name = String(name || '').trim();
   const p = normPhone(phone);
   if (!name || p.length < 9) throw new Error('請填寫姓名和完整手機號碼');
@@ -957,15 +962,15 @@ function bind(user, eventId, name, phone, answers) {
       // 第一次報名、名單上還沒有這個人：自動加入名單並綁定
       const at = rs.getLastRow() + 1;
       rs.getRange(at, 2).setNumberFormat('@');
-      rs.getRange(at, 1, 1, 4).setValues([[name, String(phone).replace(/\D/g, ''), user.userId, user.displayName]]);
+      rs.getRange(at, 1, 1, 4).setValues([[safeSheetText(name), String(phone).replace(/\D/g, ''), user.userId, safeSheetText(user.displayName)]]);
       return null;
     }
     const bound = String(data[idx][2]).trim();
     if (bound && bound !== user.userId) return { ok: true, status: 'bound_other', event: getEvent(eventId) };
-    rs.getRange(idx + 1, 3, 1, 2).setValues([[user.userId, user.displayName]]);
+    rs.getRange(idx + 1, 3, 1, 2).setValues([[user.userId, safeSheetText(user.displayName)]]);
     return null;
   });
-  return result || register(user, eventId, answers);
+  return result || register(user, eventId, answers, qids);
 }
 
 /* ---------- 活動提醒 ----------
@@ -1167,7 +1172,7 @@ function weeklySave(user, req) {
       const info = weeklyInspect(req.sheetUrl);
       if (weeklyRows().some(w => w.owner === user.userId && w.sheetId === info.sheetId)) throw new Error('你已經設定過這份試算表了');
       info.tabs.forEach(t => { if (weeks[t.gid] === undefined) weeks[t.gid] = 2; });
-      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, rosterName(user) || user.displayName, info.sheetId, info.sheetName, JSON.stringify(weeks), '', new Date(), day, hour, '']);
+      sh.appendRow([Utilities.getUuid().slice(0, 8), user.userId, safeSheetText(rosterName(user) || user.displayName), info.sheetId, safeSheetText(info.sheetName), JSON.stringify(weeks), '', new Date(), day, hour, '']);
     }
     ensureWeeklyTrigger();
     return weeklyList(user);
@@ -1305,7 +1310,7 @@ function weeklyClaim(user, wid, gid, md, row, slot, name) {
     const target = slots.find(x => x.r === Number(slot) && x.usual);
     if (!target) throw new Error('找不到這一格，請重新整理');
     if (target.value) throw new Error('這一格剛剛已經有人填了：' + target.value);
-    try { sh.getRange(target.r + 1, col + 1).setValue(name); }
+    try { sh.getRange(target.r + 1, col + 1).setValue(safeSheetText(name)); }
     catch (e) { throw new Error('這份試算表沒有開放編輯，請聯絡負責人'); }
     SpreadsheetApp.flush();
     let digest = null; // 填完後的最新圖卡內容，讓填的人直接貼回群組

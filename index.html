@@ -609,8 +609,8 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.68.0';
-const APP_DATE = '2026/12/14';
+const APP_VERSION = '1.68.1';
+const APP_DATE = '2026/12/24';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
 
@@ -924,13 +924,12 @@ async function forwardFlow(id) {
   const { event } = await api('event', { eventId: id });
   if (!event) throw new Error('找不到這個活動，可能已經被刪除');
   document.title = event.title;
-  const asRoll = PARAMS.has('roll') || isClaimListEvent(event);
   // 已經有人登記：先抓目前名單，轉傳時圖卡後面附上接龍名單，新群組一打開就看得到
   if (event.count > 0 && !isClaimListEvent(event) && !event.plan) {
     try { const r = await api('roll', { eventId: id }); if (r.rows && r.rows.length) { event.rollRows = r.rows; Object.assign(event, r.event || {}); } } catch (e) {}
   }
   view(`<section class="solo">
-    ${ticket(event, `<div class="result-msg"><p>${t(asRoll ? 'shareClaimsHelp' : 'shareEventHelp')}</p><p class="muted">${t('selectMany')}</p></div>`)}
+    ${ticket(event, `<div class="result-msg"><p>${t(isClaimListEvent(event) ? 'shareClaimsHelp' : event.rollRows ? 'shareRollHelp' : 'shareEventHelp')}</p><p class="muted">${t('selectMany')}</p></div>`)}
     <button class="btn send" style="margin-top:18px" id="go">${t('selectRecipients')}</button>
     ${liff.isInClient() ? `<button class="btn plain" style="margin-top:10px" onclick="liff.closeWindow()">${t('returnChat')}</button>` : ''}
     ${myDataLink()}
@@ -1235,6 +1234,8 @@ const questionFields = ev => (ev.questions || []).map((q, i) => qOpts(q).length
   ? `<label class="field"><span>${esc(qText(q))}</span><select data-ans="${i}"><option value="">${t('selectOption')}</option>${qOpts(q).map(o => `<option>${esc(o)}</option>`).join('')}</select></label>`
   : `<label class="field"><span>${esc(qText(q))}</span><input data-ans="${i}" maxlength="100" placeholder="${ev.claimList ? t('claimPlaceholder') : t('optional')}">${claimNamesUnder(ev, i)}</label>`).join('');
 const collectAnswers = ev => (ev.questions || []).map((q, i) => (document.querySelector(`[data-ans="${i}"]`) || {}).value || '');
+/** 每個回答對應的題目編號：頁面開著時建立者改了題目順序，後端照編號對，不會對錯題 */
+const answerQids = ev => (ev.questions || []).map(q => (q && q.id) || '');
 
 function bindForm(eventId, ev, warn = '') {
   languageRedraw = () => bindForm(eventId, ev, warn);
@@ -1252,10 +1253,11 @@ function bindForm(eventId, ev, warn = '') {
   </section>`);
   const btn = $('f-go');
   btn.onclick = async () => {
+    if (!$('f-name').value.trim() || $('f-phone').value.replace(/\D/g, '').length < 9) { toast(t('needNamePhone')); ($('f-name').value.trim() ? $('f-phone') : $('f-name')).focus(); return; }
     btn.disabled = true; btn.textContent = t('confirming');
     try {
       const body = { eventId, name: $('f-name').value, phone: $('f-phone').value };
-      if (hasQ) body.answers = collectAnswers(ev);
+      if (hasQ) { body.answers = collectAnswers(ev); body.qids = answerQids(ev); }
       showResult(await api('bind', body), eventId);
     } catch (e) {
       toast(e.message); btn.disabled = false; btn.textContent = t('confirmSignup');
@@ -1288,7 +1290,7 @@ function answerForm(eventId, ev, name, current) {
   const btn = $('f-go'), label = btn.textContent;
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = t('submitting');
-    try { LAST_ANSWERS = collectAnswers(ev); showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: LAST_ANSWERS }), eventId); }
+    try { LAST_ANSWERS = collectAnswers(ev); showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: LAST_ANSWERS, qids: answerQids(ev) }), eventId); }
     catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
   };
 }
@@ -1719,6 +1721,19 @@ const toPayload = d => ({
   plan: d.kind === 'meeting' && d.plan ? planPayload(d.plan) : null,
   ...(d.kind === 'meeting' && d.plan && !d.plan.signup ? { capacity: '', deadline: '', questions: [] } : {}),
 });
+/** 時間檢查：結束早於開始、截止時間已經過了（發出去沒有人能登記）；新活動開始時間已過要再按一次確認 */
+const localTime = v => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(v || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
+let PAST_START_OK = '';
+function timeProblem(d, old) {
+  const s = localTime(d.start), e = localTime(d.end), dl = localTime(d.deadline), now = new Date();
+  const signup = !(d.kind === 'meeting' && d.plan && !d.plan.signup);
+  if (!s && e) return t('timeNeedStart');
+  if (s && e && e <= s) return t('timeEndBeforeStart');
+  // 編輯舊活動時，截止時間沒改就不擋（例如活動結束後補改說明）
+  if (signup && dl && dl < now && (!old || (old.deadline || '').replace(' ', 'T') !== (d.deadline || '').replace(' ', 'T'))) return t('timeDeadlinePast');
+  if (!old && s && s < now && PAST_START_OK !== d.start) { PAST_START_OK = d.start; return t('timeStartPast'); }
+  return '';
+}
 /** 下拉選單的題目一定要有選項 */
 const questionProblem = d => { const bad = d.questions.find(q => q.q.trim() && q.type === 'select' && !splitOptions(q.optionsText).length); return bad ? tf('questionNeedsOptions', {name:bad.q.trim()}) : ''; };
 
@@ -1785,6 +1800,7 @@ function renderCompose() {
 async function createAndSend() {
   if (!draft.title.trim()) { toast('請先填活動名稱'); document.querySelector('[data-k=title]').focus(); return; }
   if (questionProblem(draft)) { toast(questionProblem(draft)); return; }
+  { const p = timeProblem(draft); if (p) { toast(p); return; } }
   // 在 LINE 外面發送到群組，LINE 規定要先登入 LINE；先把填好的內容存起來
   if (!DEMO && !liff.isLoggedIn()) {
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {}
@@ -1802,9 +1818,9 @@ async function createAndSend() {
       draft = blankDraft();
       await refreshEvents();
       TAB = 'sent'; go({ view: 'detail', id: event.id });
-      sentSheet({ title: '活動已建立', sub: '按下面的按鈕，選擇要發送的群組', actions: [
-        { label: '選擇群組發送', run: () => shareWithSheet(event) },
-        { label: '先不要發送' } ] });
+      sentSheet({ title: t('eventCreated'), sub: t('eventCreatedHelp'), actions: [
+        { label: t('pickGroupsSend'), run: () => shareWithSheet(event) },
+        { label: t('notSendNow') } ] });
       return;
     }
     const ok = await share(event);
@@ -2148,6 +2164,7 @@ function renderEdit(id) {
   $('save').onclick = async () => {
     if (!editDraft.title.trim()) { toast('請先填活動名稱'); return; }
     if (questionProblem(editDraft)) { toast(questionProblem(editDraft)); return; }
+    { const p = timeProblem(editDraft, ev); if (p) { toast(p); return; } }
     const b = $('save'); b.disabled = true; b.textContent = t('saving');
     try {
       await api('updateEvent', { eventId: id, event: toPayload(editDraft) });

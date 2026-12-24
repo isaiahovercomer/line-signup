@@ -30,7 +30,7 @@ with sync_playwright() as p:
   page.locator('.sent-sheet').wait_for()
   english(page.locator('.sent-sheet'))
   assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
-  page.locator('.sent-sheet [data-i="0"]').click()
+  page.locator('.sent-sheet [data-i="1"]').click()
   page.locator('#del').click();english(page.locator('#del'))
   page.locator('#language-switch').click()
   assert page.locator('html').get_attribute('lang')=='zh-Hant'
