@@ -40,6 +40,7 @@ function setup() {
   imageFolder();
   ensureReminderTrigger();
   weeklySheet(); ensureWeeklyTrigger();
+  PSRP.setup(); // 訓練人數回報用的工作表
 }
 
 function doGet() {
@@ -94,6 +95,7 @@ function doPost(e) {
         case 'addMember':    admin(); out = { ok: true, members: addMember(req.name, req.phone) }; break;
         case 'unbindMember': admin(); out = { ok: true, members: unbindMember(req.row, req.name) }; break;
         case 'removeMember': admin(); out = { ok: true, members: removeMember(req.row, req.name) }; break;
+        case 'psrp':         out = { ok: true, ...PSRP.handle(user, req, isPublisher(user.userId)) }; break; // 訓練人數回報（psrp.js），用 req.op 再分派
         default: throw new Error('未知的動作');
       }
     }
@@ -830,6 +832,7 @@ function deleteMyData(user) {
     templateSheet(); del(TEMPLATE_SHEET, r => String(r[0]) === user.userId); // 自己建立的範本也一併刪除
     notifySheet(); del(NOTIFY_SHEET, r => String(r[0]) === user.userId);      // 提醒通知信箱也一併刪除
     weeklySheet(); del(WEEKLY_SHEET, r => String(r[1]) === user.userId);      // 每週聚會提醒設定也一併刪除
+    PSRP.forget(user);                                                         // 訓練人數回報：把名字從回報紀錄拿掉（人數保留）
     return { roster, logs };
   });
 }
@@ -1338,3 +1341,423 @@ function weeklyClaim(user, wid, gid, md, row, slot, name) {
     return { ...weeklySlot(user, wid, gid, md, row), saved: name, digest };
   });
 }
+
+/* ==========================================================================================
+   訓練禱研背講人數回報（前端 psrp.js；action: 'psrp'，再用 req.op 分派）
+
+   各場地在 LINE 裡回報這一班的人數 → 同一個照顧區的各場地自動加總 → 寫進統計試算表對應的格子。
+   要填哪些格子，是讀統計表的標題列判斷的（「日期／聚集／照顧區」那三列），所以換新分頁、欄位不同也能用。
+   資料存在平台試算表的四個工作表：訓練回報、訓練異動、訓練場地、訓練設定（統計表是哪一份、寫入哪個分頁，都記在「訓練設定」）。
+   登入、通行證、管理員（「發布者」工作表）都沿用平台的。
+   ========================================================================================== */
+const PSRP = (function () {
+  const SH = { REPORTS: '訓練回報', LOG: '訓練異動', VENUES: '訓練場地', SETTINGS: '訓練設定' };
+  const HEADERS = {
+    '訓練回報': ['分頁', '班', '照顧區', '場地', '人數', '填報人', 'LINE userId', '更新時間'],
+    '訓練異動': ['時間', '動作', '分頁', '班', '照顧區', '場地', '原本', '改成', '填報人', 'LINE userId'],
+    '訓練場地': ['照顧區', '場地', '新增者', '新增時間'],
+    '訓練設定': ['項目', '值'],
+  };
+  const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地' };
+  const MAX_COUNT = 9999, MAX_VENUE = 20;
+
+  /** 建立工作表並補齊標題列；由平台的 setup() 呼叫，重複執行也安全 */
+  function setup() {
+    const ss = SpreadsheetApp.getActive();
+    Object.keys(HEADERS).forEach(name => {
+      const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+      const h = HEADERS[name];
+      sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+    });
+    // 班、區、場地一律存成文字，免得「1/3」被當成日期、「9」被當成數字
+    ss.getSheetByName(SH.REPORTS).getRange('A:F').setNumberFormat('@');
+    ss.getSheetByName(SH.LOG).getRange('B:I').setNumberFormat('@');
+    ss.getSheetByName(SH.VENUES).getRange('A:C').setNumberFormat('@');
+    ss.getSheetByName(SH.SETTINGS).getRange('A:B').setNumberFormat('@');
+    const now = settings();
+    if (now[SET.NEW_VENUE] === undefined || now[SET.NEW_VENUE] === '') setSetting(SET.NEW_VENUE, 'TRUE');
+  }
+
+  /* ---------- 工具 ---------- */
+  let _stats = null;
+  function sheet(name) {
+    const sh = SpreadsheetApp.getActive().getSheetByName(name);
+    if (!sh) throw new Error('後端還沒設定好：請在 Apps Script 執行一次 setup');
+    return sh;
+  }
+  function rows(name) { const v = sheet(name).getDataRange().getValues(); v.shift(); return v; }
+  function parseJson(s, fallback) { try { const v = JSON.parse(s); return v == null ? fallback : v; } catch (e) { return fallback; } }
+  function withLock(fn) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try { return fn(); } finally { lock.releaseLock(); }
+  }
+  function halfWidth(v) { return String(v == null ? '' : v).replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' '); }
+  function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /** 場地名稱：去掉頭尾空白與會被試算表當成公式的開頭符號 */
+  function cleanVenue(v) { return clean(halfWidth(v)).replace(/^[=+\-@']+/, '').trim().slice(0, MAX_VENUE); }
+  /** 人數：非負整數；空白或亂填都當 0 */
+  function cleanCount(v) {
+    const n = parseInt(halfWidth(v).replace(/[^\d]/g, ''), 10);
+    return isNaN(n) ? 0 : Math.min(MAX_COUNT, Math.max(0, n));
+  }
+  /** 寫進試算表的文字不能被當成公式 */
+  function safeText(v) { const s = clean(v).slice(0, 60); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+
+  /* ---------- 設定 ---------- */
+  function settings() { const o = {}; rows(SH.SETTINGS).forEach(r => { if (String(r[0])) o[String(r[0])] = String(r[1]); }); return o; }
+  function setSetting(key, value) {
+    const sh = sheet(SH.SETTINGS), d = sh.getDataRange().getValues();
+    for (let i = 1; i < d.length; i++) if (String(d[i][0]) === key) { sh.getRange(i + 1, 2).setValue(String(value)); return; }
+    sh.appendRow([key, String(value)]);
+  }
+  function allowNewVenue() { return String(settings()[SET.NEW_VENUE]).toUpperCase() !== 'FALSE'; }
+  function statsId() { return clean(settings()[SET.STATS]); }
+  function statsBook() {
+    if (_stats) return _stats;
+    const id = statsId();
+    if (!id) throw new Error('還沒設定統計表，請管理員先到「管理」貼上統計表網址');
+    try { _stats = SpreadsheetApp.openById(id); } catch (e) { throw new Error('打不開統計表：請確認平台擁有者的 Google 帳號可以編輯那份試算表'); }
+    return _stats;
+  }
+  function statsSheet(tab) {
+    const sh = statsBook().getSheetByName(tab);
+    if (!sh) throw new Error('統計表裡找不到分頁「' + tab + '」，請管理員到管理頁重新選擇');
+    return sh;
+  }
+  /** 目前寫入的分頁；沒設定時用統計表裡第一個讀得出欄位的分頁（照慣例最新的訓練排在最前面） */
+  function currentTab() {
+    const saved = settings()[SET.TAB];
+    if (saved && statsBook().getSheetByName(saved)) return saved;
+    const first = firstUsableTab();
+    if (!first) throw new Error('統計表裡找不到要填的欄位（需要有「照顧區」那一列標題）');
+    return first;
+  }
+  function firstUsableTab() {
+    const shs = statsBook().getSheets();
+    for (let i = 0; i < shs.length; i++) { try { parseLayout(shs[i]); return shs[i].getName(); } catch (e) { /* 這個分頁不是統計表的版面 */ } }
+    return '';
+  }
+
+  /* ---------- 讀統計表的版面：有哪幾班、每班要填哪些欄位、各區在哪一列 ---------- */
+
+  /**
+   * V：每格顯示的文字；F：每格的公式（沒有公式是空字串）；merges：合併儲存格 [起始列, 起始欄, 列數, 欄數]（從 0 開始）。
+   * 版面規則（照現有各分頁的排法）：
+   *   「照顧區/基數/青職基數」那一列是欄位名稱（社區、青職、兒童家長…），上一列是班（夜間班（12/29）、實體…），再上一列是篇。
+   *   欄位名稱列下面是各照顧區，直到「小計」。
+   *   班是「佔基數比／總數」、篇是「…平均」、或格子裡是公式的欄，都不是給人填的。
+   */
+  function layoutFrom(V, F, merges, tab) {
+    const R = V.length, C = R ? V[0].length : 0;
+    const anchor = {};
+    (merges || []).forEach(m => {
+      for (let r = m[0]; r < m[0] + m[2]; r++) for (let c = m[1]; c < m[1] + m[3]; c++) anchor[r + ',' + c] = [m[0], m[1]];
+    });
+    const label = (r, c) => {
+      if (r < 0) return '';
+      const a = anchor[r + ',' + c];
+      return clean(a ? V[a[0]][a[1]] : V[r][c]);
+    };
+    const units = [], byKey = {}, districts = [], seen = {};
+    let title = '';
+    for (let r = 0; r < Math.min(R, 3) && !title; r++) for (let c = 0; c < Math.min(C, 4) && !title; c++) title = clean(V[r][c]);
+
+    for (let r = 0; r < R; r++) {
+      let lc = -1;
+      for (let c = 0; c < Math.min(C, 4); c++) if (/^照顧區/.test(clean(V[r][c]))) { lc = c; break; }
+      if (lc < 0) continue;
+      const drows = [];
+      for (let rr = r + 1; rr < R; rr++) {
+        const name = clean(V[rr][lc]);
+        if (!name || /^(小計|合計|總計|統計|日期|聚集|照顧區)/.test(name)) break;
+        drows.push({ name: name, row: rr });
+      }
+      if (!drows.length) continue;
+      for (let c = lc + 1; c < C; c++) {
+        const field = clean(V[r][c]);
+        if (!field || /^(總數|合計|小計|佔)/.test(field)) continue;
+        const cls = label(r - 1, c), lesson = label(r - 2, c);
+        if (!cls && !lesson) continue;
+        if (/佔|總數|平均|合計|小計/.test(cls) || /平均|合計|小計/.test(lesson)) continue;
+        if (drows.some(d => F[d.row] && F[d.row][c])) continue; // 這一欄是公式
+        const key = lesson + '｜' + cls;
+        let u = byKey[key];
+        if (!u) {
+          u = byKey[key] = { key: key, lesson: lesson, cls: cls, fields: [], rows: {}, md: monthDay(cls) || monthDay(lesson) };
+          drows.forEach(d => { u.rows[d.name] = d.row; });
+          units.push(u);
+        }
+        if (u.fields.some(f => f.name === field)) continue; // 同一班裡同名的欄位只認第一個
+        u.fields.push({ name: field, col: c });
+      }
+      drows.forEach(d => { if (!seen[d.name]) { seen[d.name] = true; districts.push(d.name); } });
+    }
+    // 補上年份：分頁名稱裡的年份是訓練那一年；十二月訓練跨到隔年一月
+    const ym = /(20\d{2})/.exec(tab || '') || /(20\d{2})/.exec(title);
+    const baseYear = ym ? Number(ym[1]) : new Date().getFullYear();
+    const tabMonth = tabMonthOf(tab) || tabMonthOf(title) || (units.length && units[0].md ? units[0].md[0] : 0);
+    units.forEach(u => {
+      if (!u.md) { u.date = ''; return; }
+      const y = tabMonth && u.md[0] < tabMonth - 6 ? baseYear + 1 : baseYear;
+      u.date = y + '-' + ('0' + u.md[0]).slice(-2) + '-' + ('0' + u.md[1]).slice(-2);
+    });
+    return { tab: tab || '', title: title, units: units, districts: districts };
+  }
+  function monthDay(s) {
+    const m = /(\d{1,2})\s*[\/／月]\s*(\d{1,2})/.exec(halfWidth(s));
+    if (!m) return null;
+    const mo = Number(m[1]), d = Number(m[2]);
+    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? [mo, d] : null;
+  }
+  function tabMonthOf(s) {
+    s = halfWidth(s || '').replace(/^\s*20\d{2}\s*年?/, '');
+    const zh = { '十二': 12, '十一': 11, '十': 10, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    let m = /^(十二|十一|十|[一二三四五六七八九])月/.exec(s);
+    if (m) return zh[m[1]];
+    m = /^(\d{1,2})月/.exec(s);
+    return m ? Number(m[1]) : 0;
+  }
+  function parseLayout(sh) {
+    const rng = sh.getDataRange();
+    const merges = rng.getMergedRanges().map(m => [m.getRow() - 1, m.getColumn() - 1, m.getNumRows(), m.getNumColumns()]);
+    const L = layoutFrom(rng.getDisplayValues(), rng.getFormulas(), merges, sh.getName());
+    if (!L.units.length) throw new Error('分頁「' + sh.getName() + '」裡找不到要填的欄位（需要有「照顧區」那一列標題）');
+    return L;
+  }
+  function findUnit(L, key) {
+    const u = L.units.filter(x => x.key === String(key))[0];
+    if (!u) throw new Error('UNIT_GONE');
+    return u;
+  }
+
+  /* ---------- 場地 ---------- */
+  function venuesMap() {
+    const o = {};
+    rows(SH.VENUES).forEach(r => { const d = String(r[0]), v = String(r[1]); if (d && v) (o[d] = o[d] || []).push(v); });
+    return o;
+  }
+  function venueExists(district, venue) { return (venuesMap()[district] || []).indexOf(venue) >= 0; }
+  function addVenueRow(user, district, venue, now) { sheet(SH.VENUES).appendRow([district, venue, safeText(user.displayName), now || new Date()]); }
+
+  function venueAdd(user, district, venue) {
+    return withLock(() => {
+      district = clean(district); venue = cleanVenue(venue);
+      if (!district || !venue) throw new Error('請填照顧區與場地名稱');
+      if (venueExists(district, venue)) throw new Error('這個場地已經在名單上了');
+      addVenueRow(user, district, venue);
+      return venuesMap();
+    });
+  }
+  function venueRename(user, district, venue, to) {
+    return withLock(() => {
+      district = clean(district); venue = clean(venue); to = cleanVenue(to);
+      if (!to) throw new Error('請填新的場地名稱');
+      if (to === venue) return { venues: venuesMap(), reports: reportsOf(currentTab(), user) };
+      if (venueExists(district, to)) throw new Error('已經有同名的場地；如果是重複回報，請刪掉其中一筆回報');
+      const vs = sheet(SH.VENUES), vd = vs.getDataRange().getValues();
+      for (let i = 1; i < vd.length; i++) if (String(vd[i][0]) === district && String(vd[i][1]) === venue) vs.getRange(i + 1, 2).setValue(to);
+      const rs = sheet(SH.REPORTS), rd = rs.getDataRange().getValues();
+      for (let i = 1; i < rd.length; i++) if (String(rd[i][2]) === district && String(rd[i][3]) === venue) rs.getRange(i + 1, 4).setValue(to);
+      logChange(new Date(), '場地改名', '', '', district, venue, venue, to, user);
+      return { venues: venuesMap(), reports: reportsOf(currentTab(), user) };
+    });
+  }
+  function venueRemove(district, venue) {
+    return withLock(() => {
+      district = clean(district); venue = clean(venue);
+      if (rows(SH.REPORTS).some(r => String(r[2]) === district && String(r[3]) === venue)) throw new Error('這個場地還有回報紀錄，請先刪除它的回報');
+      const sh = sheet(SH.VENUES), d = sh.getDataRange().getValues();
+      for (let i = d.length - 1; i >= 1; i--) if (String(d[i][0]) === district && String(d[i][1]) === venue) sh.deleteRow(i + 1);
+      return venuesMap();
+    });
+  }
+
+  /* ---------- 回報 ---------- */
+  function reportsOf(tab, user) {
+    return rows(SH.REPORTS).filter(r => String(r[0]) === tab).map(r => ({
+      u: String(r[1]), d: String(r[2]), v: String(r[3]), x: parseJson(r[4], {}),
+      by: String(r[5]), at: r[7] instanceof Date ? r[7].getTime() : 0, mine: !!user && String(r[6]) === user.userId,
+    }));
+  }
+  function logChange(now, act, tab, unit, district, venue, before, after, user) {
+    sheet(SH.LOG).appendRow([now, act, tab, unit, district, venue, before, after, safeText(user.displayName), user.userId]);
+  }
+  /** 把這一區這一班各場地的數字加總，寫進統計表；一筆回報都沒有時把格子清空 */
+  function writeSums(st, unit, district, tab) {
+    const list = rows(SH.REPORTS).filter(r => String(r[0]) === tab && String(r[1]) === unit.key && String(r[2]) === district);
+    const row = unit.rows[district] + 1;
+    const sums = {};
+    unit.fields.forEach(f => {
+      let s = 0;
+      list.forEach(r => { s += cleanCount(parseJson(r[4], {})[f.name]); });
+      sums[f.name] = s;
+      const cell = st.getRange(row, f.col + 1);
+      if (list.length) cell.setValue(s); else cell.clearContent();
+    });
+    return { sums: sums, venues: list.length };
+  }
+  function findReportRow(data, tab, unitKey, district, venue) {
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === tab && String(data[i][1]) === unitKey && String(data[i][2]) === district && String(data[i][3]) === venue) return i;
+    }
+    return -1;
+  }
+  /** 一個場地回報（或更新）某一班的人數 */
+  function saveReport(user, req, isAdmin) {
+    return withLock(() => {
+      const tab = currentTab();
+      const st = statsSheet(tab), L = parseLayout(st); // 每次寫入都重新讀版面，表格被插欄、插列也不會寫錯格
+      const unit = findUnit(L, req.unit);
+      const district = clean(req.district);
+      if (!(district in unit.rows)) throw new Error('統計表裡找不到照顧區「' + district + '」');
+      const venue = cleanVenue(req.venue);
+      if (!venue) throw new Error('請填場地名稱');
+      const values = {};
+      unit.fields.forEach(f => { values[f.name] = cleanCount((req.values || {})[f.name]); });
+      const text = JSON.stringify(values), now = new Date();
+      const sh = sheet(SH.REPORTS), data = sh.getDataRange().getValues();
+      const at = findReportRow(data, tab, unit.key, district, venue);
+      const before = at > 0 ? String(data[at][4]) : '';
+      if (at < 0) {
+        if (!venueExists(district, venue)) {
+          if (!allowNewVenue() && !isAdmin) throw new Error('這個場地不在名單上，請選名單裡的場地，或請管理員新增');
+          addVenueRow(user, district, venue, now);
+        }
+        sh.appendRow([tab, unit.key, district, venue, text, safeText(user.displayName), user.userId, now]);
+      } else {
+        sh.getRange(at + 1, 5, 1, 4).setValues([[text, safeText(user.displayName), user.userId, now]]);
+      }
+      if (before !== text) logChange(now, at < 0 ? '新增' : '修改', tab, unit.key, district, venue, before, text, user);
+      const w = writeSums(st, unit, district, tab);
+      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues };
+    });
+  }
+  /** 刪掉一個場地在某一班的回報（例如重複回報）；統計表上的數字會跟著重算 */
+  function removeReport(user, req) {
+    return withLock(() => {
+      const tab = currentTab();
+      const st = statsSheet(tab), L = parseLayout(st);
+      const unit = findUnit(L, req.unit);
+      const district = clean(req.district), venue = clean(req.venue);
+      if (!(district in unit.rows)) throw new Error('統計表裡找不到照顧區「' + district + '」');
+      const sh = sheet(SH.REPORTS), data = sh.getDataRange().getValues();
+      const at = findReportRow(data, tab, unit.key, district, venue);
+      if (at > 0) {
+        logChange(new Date(), '刪除', tab, unit.key, district, venue, String(data[at][4]), '', user);
+        sh.deleteRow(at + 1);
+      }
+      const w = writeSums(st, unit, district, tab);
+      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues };
+    });
+  }
+  /** 打開網頁時一次拿齊：我是誰、有哪幾班、各區、場地名單、目前的回報 */
+  function boot(user, isAdmin) {
+    const me = { displayName: user.displayName, isAdmin: !!isAdmin };
+    if (!statsId()) return { needSetup: true, me: me };
+    const tab = currentTab();
+    const L = parseLayout(statsSheet(tab));
+    return {
+      me: me, tab: tab, title: L.title,
+      units: L.units.map(u => ({ key: u.key, lesson: u.lesson, cls: u.cls, date: u.date, fields: u.fields.map(f => f.name) })),
+      districts: L.districts,
+      venues: venuesMap(),
+      reports: reportsOf(tab, user),
+      allowNewVenue: allowNewVenue(),
+    };
+  }
+
+  /* ---------- 我的資料 ---------- */
+  function myData(user) {
+    return {
+      displayName: user.displayName,
+      reports: rows(SH.REPORTS).filter(r => String(r[6]) === user.userId).length,
+      changes: rows(SH.LOG).filter(r => String(r[9]) === user.userId).length,
+    };
+  }
+  /** 把這個人的名字和 LINE 代號從回報與異動紀錄拿掉（人數保留）。平台的 deleteMyData 也會呼叫（那邊已經鎖住了，所以這裡不再鎖） */
+  function forget(user) {
+    if (!SpreadsheetApp.getActive().getSheetByName(SH.REPORTS)) return 0;
+    const blank = (name, nameCol, idCol) => {
+      const sh = sheet(name), d = sh.getDataRange().getValues();
+      let n = 0;
+      for (let i = 1; i < d.length; i++) if (String(d[i][idCol]) === user.userId) { sh.getRange(i + 1, nameCol + 1, 1, 2).setValues([['（已移除）', '']]); n++; }
+      return n;
+    };
+    return blank(SH.REPORTS, 5, 6) + blank(SH.LOG, 8, 9);
+  }
+
+  /* ---------- 管理 ---------- */
+  function adminInfo() {
+    const log = rows(SH.LOG).slice(-40).reverse().map(r => ({
+      at: r[0] instanceof Date ? r[0].getTime() : 0, act: String(r[1]), unit: String(r[3]), d: String(r[4]), v: String(r[5]),
+      before: parseJson(r[6], String(r[6])), after: parseJson(r[7], String(r[7])), by: String(r[8]),
+    }));
+    return { tabs: statsBook().getSheets().map(s => s.getName()), log: log, statsUrl: statsBook().getUrl(), dataUrl: SpreadsheetApp.getActive().getUrl() };
+  }
+  function setTab(user, tab) {
+    tab = String(tab || '');
+    parseLayout(statsSheet(tab)); // 讀不出要填的欄位就不給換
+    setSetting(SET.TAB, tab);
+    return boot(user, true);
+  }
+  /** 指定（或更換）統計表：貼上試算表網址或 ID；會自動選第一個讀得出欄位的分頁 */
+  function setStats(user, url) {
+    const m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(String(url || '')) || /^([A-Za-z0-9_-]{20,})$/.exec(clean(url));
+    if (!m) throw new Error('這不是 Google 試算表的網址');
+    const old = statsId(), oldTab = settings()[SET.TAB] || '';
+    setSetting(SET.STATS, m[1]); _stats = null;
+    try {
+      const first = firstUsableTab();
+      if (!first) throw new Error('這份試算表裡找不到要填的欄位（需要有「照顧區」那一列標題）');
+      setSetting(SET.TAB, first);
+    } catch (e) { setSetting(SET.STATS, old); setSetting(SET.TAB, oldTab); _stats = null; throw e; }
+    return boot(user, true);
+  }
+  /** 依回報紀錄把目前分頁的數字全部重寫一次（表格被改亂、或補了公式之後用） */
+  function resync() {
+    return withLock(() => {
+      const tab = currentTab();
+      const st = statsSheet(tab), L = parseLayout(st);
+      const all = rows(SH.REPORTS).filter(r => String(r[0]) === tab);
+      let cells = 0;
+      L.units.forEach(unit => {
+        Object.keys(unit.rows).forEach(district => {
+          const list = all.filter(r => String(r[1]) === unit.key && String(r[2]) === district);
+          if (!list.length) return; // 沒有回報的格子不動（可能是人工填的）
+          unit.fields.forEach(f => {
+            let s = 0;
+            list.forEach(r => { s += cleanCount(parseJson(r[4], {})[f.name]); });
+            st.getRange(unit.rows[district] + 1, f.col + 1).setValue(s);
+            cells++;
+          });
+        });
+      });
+      return { cells: cells };
+    });
+  }
+
+  /** doPost 的入口：user 已經由平台驗證過身分；isAdmin＝平台的管理員（「發布者」工作表） */
+  function handle(user, req, isAdmin) {
+    const admin = () => { if (!isAdmin) throw new Error('只有管理員可以使用這個功能'); };
+    switch (req.op) {
+      case 'boot':     return boot(user, isAdmin);
+      case 'report':   return saveReport(user, req, isAdmin);
+      case 'remove':   return removeReport(user, req);
+      case 'myData':   return myData(user);
+      case 'forgetMe': return { removed: withLock(() => forget(user)) };
+      case 'adminInfo': admin(); return adminInfo();
+      case 'setStats':  admin(); return withLock(() => setStats(user, req.url));
+      case 'setTab':    admin(); return setTab(user, req.tab);
+      case 'setAllowNewVenue': admin(); setSetting(SET.NEW_VENUE, req.allow ? 'TRUE' : 'FALSE'); return { allowNewVenue: !!req.allow };
+      case 'venueAdd':    admin(); return { venues: venueAdd(user, req.district, req.venue) };
+      case 'venueRename': admin(); return venueRename(user, req.district, req.venue, req.to);
+      case 'venueRemove': admin(); return { venues: venueRemove(req.district, req.venue) };
+      case 'resync':      admin(); return resync();
+      default: throw new Error('未知的動作');
+    }
+  }
+
+  return { setup: setup, handle: handle, forget: forget, layoutFrom: layoutFrom, cleanCount: cleanCount, cleanVenue: cleanVenue, safeText: safeText };
+})();

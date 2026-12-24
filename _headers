@@ -16,3 +16,6 @@
 
 /img/*
   Cache-Control: public, max-age=86400
+
+/psrp.js
+  Cache-Control: no-cache
