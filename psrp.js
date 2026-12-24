@@ -220,6 +220,8 @@ const I18N = {
     lastBy: '這個場地已由 {name} 在 {time} 回報過，可以直接修改。',
     listTitle: '{d} 這一班已回報的場地', none: '還沒有場地回報。', sumTitle: '寫進統計表的數字', sumNote: '{n} 個場地加總',
     edit: '修改', remove: '刪除', removeAsk: '再按一次確認刪除', removed: '已刪除，統計表已重算', mine: '目前場地',
+    removedKept: '已刪除這一班的回報。「{v}」在其他班還有 {n} 筆回報，所以場地名稱還留著。', removedVenue: '已刪除。「{v}」沒有其他回報了，場地名稱也一併從名單移除。',
+    purgeAsk: '「{v}」還有 {n} 筆回報。再按一次，連同回報一起刪除。', purged: '已刪除「{v}」和它的 {n} 筆回報',
     doneTitle: '已寫進統計表', postedOk: '已在群組貼出回報進度。', postedDemo: '（預覽）實際使用時，會在群組貼出回報進度卡。',
     postedNo: '這次不是從群組聊天室開啟，所以沒有自動貼出進度。', postedFail: '進度卡沒有貼出去：{error}',
     shareProgress: '把進度分享到群組', seeProgress: '看各區進度', another: '回報另一班', backChat: '回到聊天室', close: '關閉',
@@ -267,6 +269,8 @@ const I18N = {
     lastBy: 'Already reported by {name} at {time}. You can edit it directly.',
     listTitle: 'Venues in {d} reported for this class', none: 'No venue has reported yet.', sumTitle: 'Written to the sheet', sumNote: 'sum of {n} venue(s)',
     edit: 'Edit', remove: 'Delete', removeAsk: 'Tap again to delete', removed: 'Deleted; sheet recalculated', mine: 'Current',
+    removedKept: 'Report for this class deleted. "{v}" still has {n} report(s) in other classes, so the venue name stays.', removedVenue: 'Deleted. "{v}" has no other reports, so the venue name was removed from the list too.',
+    purgeAsk: '"{v}" still has {n} report(s). Tap again to delete the venue together with its reports.', purged: 'Deleted "{v}" and its {n} report(s)',
     doneTitle: 'Saved to the sheet', postedOk: 'Progress posted to the group.', postedDemo: '(Preview) In real use, a progress card is posted to the group.',
     postedNo: 'Not opened from a group chat, so progress was not posted automatically.', postedFail: 'Could not post the progress card: {error}',
     shareProgress: 'Share progress to a group', seeProgress: 'View progress', another: 'Report another class', backChat: 'Back to chat', close: 'Close',
@@ -307,7 +311,7 @@ const $ = id => ROOT.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const loading = () => `<div class="loading" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
 let toastTimer;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
+function toast(msg, ms) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms || Math.min(7000, 2600 + Math.max(0, String(msg).length - 16) * 90)); }
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtTime = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -425,7 +429,12 @@ async function demoApi(action, d) {
       if (!(db.venues[d.district] || []).includes(d.venue)) (db.venues[d.district] = db.venues[d.district] || []).push(d.venue);
       return ok(snap());
     }
-    case 'remove': db.reports = db.reports.filter(r => !(r.u === d.unit && r.d === d.district && r.v === d.venue)); return ok(snap());
+    case 'remove': {
+      db.reports = db.reports.filter(r => !(r.u === d.unit && r.d === d.district && r.v === d.venue));
+      const left = db.reports.filter(r => r.d === d.district && r.v === d.venue).length;
+      if (!left) db.venues[d.district] = (db.venues[d.district] || []).filter(v => v !== d.venue);
+      return ok({ ...snap(), venueLeft: left, venueGone: !left });
+    }
     case 'myData': return ok({ displayName: db.me.displayName, reports: db.reports.filter(r => r.mine).length, changes: 2 });
     case 'forgetMe': return ok({ removed: 1 });
     case 'adminInfo': return ok({ tabs: ['2026十二月訓練禱研背講', '2026七月訓練禱研背講', '2025十二月訓練禱研背講'], log: db.log, statsUrl: '#', dataUrl: '#' });
@@ -433,7 +442,13 @@ async function demoApi(action, d) {
     case 'setAllowNewVenue': db.allowNewVenue = !!d.allow; return ok({ allowNewVenue: db.allowNewVenue });
     case 'venueAdd': (db.venues[d.district] = db.venues[d.district] || []).push(cleanVenue(d.venue)); return ok({ venues: snap().venues });
     case 'venueRename': db.venues[d.district] = db.venues[d.district].map(v => v === d.venue ? cleanVenue(d.to) : v); db.reports.forEach(r => { if (r.d === d.district && r.v === d.venue) r.v = cleanVenue(d.to); }); return ok(snap());
-    case 'venueRemove': db.venues[d.district] = db.venues[d.district].filter(v => v !== d.venue); return ok({ venues: snap().venues });
+    case 'venueRemove': {
+      const n = db.reports.filter(r => r.d === d.district && r.v === d.venue).length;
+      if (n && !d.force) throw new Error('VENUE_HAS_REPORTS:' + n);
+      db.reports = db.reports.filter(r => !(r.d === d.district && r.v === d.venue));
+      db.venues[d.district] = db.venues[d.district].filter(v => v !== d.venue);
+      return ok({ ...snap(), removed: n });
+    }
     case 'resync': return ok({ cells: db.reports.length * 3 });
     default: return ok({});
   }
@@ -467,6 +482,7 @@ async function refresh(quiet) {
   const r = await api('boot');
   delete r.ok; D = r; D.at = Date.now();
   if (!unitByKey(S.unit)) S.unit = defaultUnit();
+  fixSel();
   writeCache(); render();
   if (!quiet) toast(t('updated'));
 }
@@ -499,9 +515,10 @@ function begin() {
   if (saved && D.districts.includes(saved.d)) S.sel = { d: saved.d, v: saved.v || '' };
   // 圖卡可以指定區／場地：點開就是那一區、那個場地
   const pd = param('d'), pv = cleanVenue(param('v') || '');
-  if (pd && D.districts.includes(pd)) S.sel = { d: pd, v: pv || (S.sel.d === pd ? S.sel.v : '') };
+  if (pd && D.districts.includes(pd)) { S.sel = { d: pd, v: pv || (S.sel.d === pd ? S.sel.v : '') }; if (pv) S.newVenue = pv; } // 圖卡指定的場地就算還沒在名單上也照用
   if (DEMO && PARAMS.get('pv') === 'first') S.sel = { d: '', v: '' };
   else if (DEMO && !PARAMS.get('pv') && !S.sel.d) S.sel = { d: '南一', v: '甲會所' };
+  fixSel();
   S.unit = defaultUnit();
   if (param('p') != null) S.tab = 'progress';
   if (['report', 'progress', 'send', 'admin'].includes(param('tab'))) S.tab = param('tab');
@@ -813,7 +830,7 @@ const ACT = {
     S.busy = true; el.disabled = true; el.textContent = t('sending');
     try {
       absorb(await api('report', { unit: u.key, district: S.sel.d, venue: S.sel.v, values }));
-      store.set(SEL_KEY, S.sel); delete S.draft[draftKey(u)];
+      store.set(SEL_KEY, S.sel); S.newVenue = ''; delete S.draft[draftKey(u)];
       render();
       const post = await postToChat(buildProgressFlex(u, t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v })));
       showDone(u, post);
@@ -828,9 +845,11 @@ const ACT = {
     if (S.busy) return; S.busy = true; S.confirm = '';
     try {
       const u = unitByKey(S.unit);
-      absorb(await api('remove', { unit: u.key, district: S.sel.d, venue: el.dataset.k }));
-      if (el.dataset.k === S.sel.v) delete S.draft[draftKey(u)];
-      render(); toast(t('removed'));
+      const v = el.dataset.k, r = await api('remove', { unit: u.key, district: S.sel.d, venue: v });
+      absorb(r);
+      if (v === S.sel.v) delete S.draft[draftKey(u)];
+      fixSel(); // 場地名稱被移除了，就回到選場地
+      render(); toast(r.venueLeft ? t('removedKept', { v, n: r.venueLeft }) : r.venueGone ? t('removedVenue', { v }) : t('removed'));
     } catch (e) { toast(e.message || String(e)); } finally { S.busy = false; }
   },
   open(el) { S.open = S.open === el.dataset.k ? '' : el.dataset.k; S.mxOpen = !!($('mx') && $('mx').open); render(); },
@@ -882,14 +901,34 @@ const ACT = {
   async vdel(el) {
     const ck = 'vd:' + el.dataset.d + el.dataset.k;
     if (S.confirm !== ck) { S.confirm = ck; toast(t('removeAsk')); return; }
-    S.confirm = '';
-    try { absorb(await api('venueRemove', { district: el.dataset.d, venue: el.dataset.k })); render(); } catch (e) { toast(e.message || String(e)); }
+    const force = S.confirm === ck && S.purge === ck;
+    S.confirm = ''; S.purge = '';
+    try {
+      const r = await api('venueRemove', { district: el.dataset.d, venue: el.dataset.k, force });
+      absorb(r); fixSel(); render();
+      if (force) toast(t('purged', { v: el.dataset.k, n: r.removed || 0 }));
+    } catch (e) {
+      const m = /^VENUE_HAS_REPORTS:(\d+)/.exec(e.message || '');
+      if (m) { S.confirm = ck; S.purge = ck; toast(t('purgeAsk', { v: el.dataset.k, n: m[1] })); } // 還有回報：再按一次就連同回報一起刪
+      else toast(e.message || String(e));
+    }
   },
   async resync(el) { el.disabled = true; try { const r = await api('resync'); toast(t('resyncDone', { n: r.cells })); } catch (e) { toast(e.message || String(e)); } el.disabled = false; },
 };
 function chooseVenue(v) {
   S.sel = { d: S.sel.d, v }; S.pickVenue = false; S.adding = false; S.confirm = '';
-  store.set(SEL_KEY, S.sel); render(); window.scrollTo(0, 0);
+  const listed = (D.venues[S.sel.d] || []).includes(v);
+  if (!listed) S.newVenue = v;          // 新輸入、還沒回報過的場地：送出回報後才會進名單、才會被手機記住
+  else store.set(SEL_KEY, S.sel);
+  render(); window.scrollTo(0, 0);
+}
+/** 手機記住的場地已經不在名單上（被刪掉或改名了）：清掉，回到選場地。剛輸入還沒送出的新場地不算 */
+function fixSel() {
+  if (!D || !S.sel.v || S.sel.v === S.newVenue) return;
+  if ((D.venues[S.sel.d] || []).includes(S.sel.v)) return;
+  S.sel = { d: S.sel.d, v: '' };
+  const saved = store.get(SEL_KEY);
+  if (saved && saved.v) store.set(SEL_KEY, { d: saved.d, v: '' });
 }
 function paintTotal(u) { const x = draftOf(u), ex = $('explain'), el = $('total'); if (ex) ex.innerHTML = explainHtml(u, x); if (el) el.textContent = totalOf(u, x); }
 const CHG = {

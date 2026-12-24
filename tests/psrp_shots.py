@@ -86,6 +86,16 @@ async def main():
             check('再按一次' in await pg.inner_text('.vrow [data-act="rm"]'), '刪除要按兩次確認')
             await pg.click('.vrow [data-act="rm"]'); await pg.wait_for_timeout(200)
             check(await pg.locator('.vrow').count() == 0, '刪除後清單清空')
+            check('其他班還有 1 筆' in await pg.inner_text('#psrp #toast'), '乙會所在別班還有回報 → 提示場地名稱還留著')
+            await pg.click('[data-act="rewhere"]'); await pg.wait_for_timeout(100)
+            check(await pg.locator('.opt').count() == 2, '場地名單還有甲會所、乙會所')
+            await pg.click('.opt:has-text("乙會所")'); await pg.click('.chip:has-text("夜間班（12/29）")'); await pg.wait_for_timeout(100)
+            await pg.click('.vrow:has-text("乙會所") [data-act="rm"]'); await pg.wait_for_timeout(80); await pg.click('.vrow:has-text("乙會所") [data-act="rm"]'); await pg.wait_for_timeout(250)
+            check('場地名稱也一併從名單移除' in await pg.inner_text('#psrp #toast'), '乙會所最後一筆回報刪掉 → 提示場地名稱一併移除')
+            check(await pg.locator('.opt').count() == 1 and await pg.locator('.where').count() == 1 and '乙會所' not in await pg.inner_text('#psrp #pg'), '自動回到選場地，名單只剩甲會所，畫面上不再出現乙會所')
+            await pg.click('[data-act="adding"]'); await pg.fill('#new-venue', '新場地'); await pg.click('[data-act="addvenue"]'); await pg.wait_for_timeout(100)
+            await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(100)
+            check('新場地' in await pg.inner_text('.where .val') and await pg.locator('input.n').count() == 3, '剛輸入還沒送出的新場地不會被清掉')
 
             print('4. 日期判斷與圖卡連結')
             for q, want in [('today=2026-12-30&hour=9', '日間班（12/30）'), ('today=2026-12-30&hour=20', '夜間班（12/30）'), ('today=2027-01-02&hour=10', '週末班（1/2）'), ('today=2027-01-09&hour=10', '日間班（1/8）')]:
@@ -119,6 +129,10 @@ async def main():
             check(await pg.locator('.vtag:has-text("壬會所")').count() == 1, '場地改名')
             await pg.click('.vtag:has-text("壬會所") [data-act="vdel"]'); await pg.wait_for_timeout(80); await pg.click('.vtag:has-text("壬會所") [data-act="vdel"]'); await pg.wait_for_timeout(200)
             check(await pg.locator('.vtag:has-text("壬會所")').count() == 0, '場地刪除（按兩次）')
+            for i in range(2): await pg.click('.vtag:has-text("乙會所") [data-act="vdel"]'); await pg.wait_for_timeout(450)
+            check(await pg.locator('.vtag:has-text("乙會所")').count() == 1 and '還有 2 筆回報' in await pg.inner_text('#psrp #toast'), '有回報的場地：按兩次後先提示還有 2 筆回報')
+            await pg.click('.vtag:has-text("乙會所") [data-act="vdel"]'); await pg.wait_for_timeout(450)
+            check(await pg.locator('.vtag:has-text("乙會所")').count() == 0 and '和它的 2 筆回報' in await pg.inner_text('#psrp #toast'), '再按一次 → 連同 2 筆回報一起刪除')
             await pg.uncheck('[data-chg="allow"]'); await pg.click('[data-act="resync"]'); await pg.wait_for_timeout(150)
             await pg.select_option('[data-chg="settab"]', '2026七月訓練禱研背講'); await pg.wait_for_timeout(200)
             for act in ['help', 'mydata']:

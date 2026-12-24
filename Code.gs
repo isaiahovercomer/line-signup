@@ -1373,7 +1373,7 @@ const PSRP = (function () {
   const HEADERS = {
     '訓練回報': ['分頁', '班', '照顧區', '場地', '人數', '填報人', 'LINE userId', '更新時間'],
     '訓練異動': ['時間', '動作', '分頁', '班', '照顧區', '場地', '原本', '改成', '填報人', 'LINE userId'],
-    '訓練場地': ['照顧區', '場地', '新增者', '新增時間'],
+    '訓練場地': ['照顧區', '場地', '新增者', '新增時間', '來源'], // 來源：「回報」＝填報人回報時自動加的；「管理」＝管理員在管理頁加的
     '訓練設定': ['項目', '值'],
   };
   const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地' };
@@ -1557,14 +1557,25 @@ const PSRP = (function () {
     return o;
   }
   function venueExists(district, venue) { return (venuesMap()[district] || []).indexOf(venue) >= 0; }
-  function addVenueRow(user, district, venue, now) { sheet(SH.VENUES).appendRow([district, venue, safeText(user.displayName), now || new Date()]); }
+  function addVenueRow(user, district, venue, now, source) { sheet(SH.VENUES).appendRow([district, venue, safeText(user.displayName), now || new Date(), source || '回報']); }
+  /** 這個場地（不分班、不分分頁）還有幾筆回報 */
+  function venueReportCount(district, venue) { return rows(SH.REPORTS).filter(r => String(r[2]) === district && String(r[3]) === venue).length; }
+  /** 場地已經沒有任何回報時，把它從名單拿掉——只拿掉填報人回報時自動加的；管理員在管理頁加的名單會留著 */
+  function dropAutoVenue(district, venue) {
+    const sh = sheet(SH.VENUES), d = sh.getDataRange().getValues();
+    let gone = false;
+    for (let i = d.length - 1; i >= 1; i--) {
+      if (String(d[i][0]) === district && String(d[i][1]) === venue && String(d[i][4] || '') !== '管理') { sh.deleteRow(i + 1); gone = true; }
+    }
+    return gone;
+  }
 
   function venueAdd(user, district, venue) {
     return withLock(() => {
       district = clean(district); venue = cleanVenue(venue);
       if (!district || !venue) throw new Error('請填照顧區與場地名稱');
       if (venueExists(district, venue)) throw new Error('這個場地已經在名單上了');
-      addVenueRow(user, district, venue);
+      addVenueRow(user, district, venue, new Date(), '管理');
       return venuesMap();
     });
   }
@@ -1585,10 +1596,41 @@ const PSRP = (function () {
   function venueRemove(district, venue) {
     return withLock(() => {
       district = clean(district); venue = clean(venue);
-      if (rows(SH.REPORTS).some(r => String(r[2]) === district && String(r[3]) === venue)) throw new Error('這個場地還有回報紀錄，請先刪除它的回報');
+      const n = venueReportCount(district, venue);
+      if (n) throw new Error('VENUE_HAS_REPORTS:' + n); // 前端會問要不要連同回報一起刪
       const sh = sheet(SH.VENUES), d = sh.getDataRange().getValues();
       for (let i = d.length - 1; i >= 1; i--) if (String(d[i][0]) === district && String(d[i][1]) === venue) sh.deleteRow(i + 1);
       return venuesMap();
+    });
+  }
+
+  /** 管理員：把一個場地連同它全部的回報一起刪掉（例如測試用的場地、打錯名字的場地），統計表上的數字跟著重算 */
+  function venuePurge(user, district, venue) {
+    return withLock(() => {
+      district = clean(district); venue = clean(venue);
+      const sh = sheet(SH.REPORTS), data = sh.getDataRange().getValues();
+      const byTab = {};
+      let n = 0;
+      for (let i = data.length - 1; i >= 1; i--) {
+        if (String(data[i][2]) !== district || String(data[i][3]) !== venue) continue;
+        const tab = String(data[i][0]);
+        (byTab[tab] = byTab[tab] || {})[String(data[i][1])] = true;
+        sh.deleteRow(i + 1); n++;
+      }
+      // 重算受影響的格子；分頁或班已經不在統計表裡就略過
+      Object.keys(byTab).forEach(tab => {
+        const st = statsBook().getSheetByName(tab);
+        if (!st) return;
+        let L; try { L = parseLayout(st); } catch (e) { return; }
+        Object.keys(byTab[tab]).forEach(key => {
+          const u = L.units.filter(x => x.key === key)[0];
+          if (u && district in u.rows) writeSums(st, u, district, tab);
+        });
+      });
+      const vs = sheet(SH.VENUES), vd = vs.getDataRange().getValues();
+      for (let i = vd.length - 1; i >= 1; i--) if (String(vd[i][0]) === district && String(vd[i][1]) === venue) vs.deleteRow(i + 1);
+      logChange(new Date(), '清除場地', '', '', district, venue, n + ' 筆回報', '', user);
+      return { venues: venuesMap(), reports: reportsOf(currentTab(), user), removed: n };
     });
   }
 
@@ -1667,7 +1709,10 @@ const PSRP = (function () {
         sh.deleteRow(at + 1);
       }
       const w = writeSums(st, unit, district, tab);
-      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues };
+      // 這個場地在其他班還有回報就留著；一筆都沒有了，就把（回報時自動加的）場地名稱也從名單拿掉
+      const left = venueReportCount(district, venue);
+      const gone = !left && dropAutoVenue(district, venue);
+      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues, venueLeft: left, venueGone: gone };
     });
   }
   /** 打開網頁時一次拿齊：我是誰、有哪幾班、各區、場地名單、目前的回報 */
@@ -1771,7 +1816,7 @@ const PSRP = (function () {
       case 'setAllowNewVenue': admin(); setSetting(SET.NEW_VENUE, req.allow ? 'TRUE' : 'FALSE'); return { allowNewVenue: !!req.allow };
       case 'venueAdd':    admin(); return { venues: venueAdd(user, req.district, req.venue) };
       case 'venueRename': admin(); return venueRename(user, req.district, req.venue, req.to);
-      case 'venueRemove': admin(); return { venues: venueRemove(req.district, req.venue) };
+      case 'venueRemove': admin(); return req.force ? venuePurge(user, req.district, req.venue) : { venues: venueRemove(req.district, req.venue) };
       case 'resync':      admin(); return resync();
       default: throw new Error('未知的動作');
     }
