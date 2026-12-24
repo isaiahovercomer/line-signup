@@ -53,14 +53,10 @@
 ## 三、怎麼改、怎麼部署
 
 1. 改 `index.html`／`Code.gs`（單一檔案）。用預覽模式測：`index.html?demo&notour`；登記端 `?demo=member|bind|answer|already|full`；填名字頁 `?demo=wk`。Playwright 截圖 390×844。
-2. `git push` 到 main → GitHub Pages 自動上線（`gh api repos/isaiahovercomer/line-signup/actions/runs` 看狀態）。
-3. **後端交給 box（Simular 雲端電腦「main」）部署**，box 的 Chrome 已登入 Google：
-   ```
-   cd /workspace/deploy
-   node gas-deploy-raw.mjs 1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa https://raw.githubusercontent.com/isaiahovercomer/line-signup/<commit>/Code.gs [要順便執行的函式，例如 remindTick 或 setup]
-   ```
-   成功會印出「deployed 第 N 版」。其他工具：`gas-run.mjs`（執行函式）、`sheetcsv-raw.mjs <試算表ID> <分頁名>`（讀 CSV）、`page-text.mjs <網址>`（讀頁面文字）。
-4. **每次改版都要更新 `index.html` 裡的 `APP_VERSION`**（格式 `v年.月.日-當天第幾版`，例如 `v2026.11.26-1`），會顯示在每一頁最下面。
+2. 測試：`node tests/backend/personas.test.js`（後端人物情境，模擬試算表執行 Code.gs）、`python3 tests/fe_personas.py`（前端發布者／成員操作）、`tests/i18n_*.py`。
+3. **前端**：正式站是 Cloudflare Pages `line-signup.pages.dev`（push 到 GitHub 不會自動上線）。打包 `index.html i18n.js sw.js manifest.webmanifest _headers icons img` 成 zip，用 Claude in Chrome 到 Cloudflare → Workers & Pages → line-signup → Create deployment 上傳，Save and deploy。上線後檢查首頁 `APP_VERSION`。
+4. **後端**：用 Claude in Chrome 開 Apps Script 專案 `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`。先比對線上程式碼和 repo 上一版是否相同（不同代表有別的改動，先別覆蓋），再把 raw.githubusercontent 的新 Code.gs 放進編輯器、Ctrl+S，部署 → 管理部署作業 → 鉛筆 → 建立新版本 → 部署（網址不變）。
+   改版號：`sh scripts/bump-version.sh [patch|major]`。修正紀錄寫進 `CHANGELOG.md`。
 5. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。
 
 ---
