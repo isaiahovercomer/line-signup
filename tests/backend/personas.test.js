@@ -9,7 +9,7 @@ const res = []; const ok = (name, cond, info) => res.push([cond ? 'PASS' : 'FAIL
 const tp = ms => { const d = new Date(ms + 8 * H); return d.toISOString().slice(0, 16).replace('T', ' '); };
 
 // S1 乙建立活動
-let r = g.call(B, 'createEvent', { event: { title: '年終愛筵', start: tp(T0 + 72 * H), end: tp(T0 + 75 * H), place: '會所', capacity: 2, deadline: tp(T0 + 48 * H), remind: [24, 1],
+let r = g.call(B, 'createEvent', { event: { title: '年終愛筵', start: tp(T0 + 72 * H), end: tp(T0 + 75 * H), place: '會所', capacity: 5, deadline: tp(T0 + 48 * H), remind: [24, 1],
   questions: [{ id: 'qa', q: '我可以預備？', options: [] }, { id: 'qb', q: '所屬大區', options: ['3大區', '12大區'] }, { id: 'qc', q: '同行人數', options: [] }] } });
 ok('S1 建立活動', r.ok && r.event.state === 'open', r); const E = r.event.id;
 ok('S1 日期格式', /^12\/27（日） 09:00–12:00$/.test(r.event.date), r.event.date);
@@ -27,8 +27,9 @@ ok('S3 再按一次→already 帶回答', r.status === 'already' && r.answers[0]
 r = g.call(M2, 'bind', { eventId: E, name: '李小華', phone: '0922333444', answers: ['水果', '火星', '0'] });
 ok('S4 下拉不在選項→存空白', r.status === 'registered' && r.rows[1][2] === '', r.rows);
 // S5 額滿
-r = g.call(M3, 'bind', { eventId: E, name: '陳小美', phone: '0933444555', answers: ['湯', '12大區', ''] });
-ok('S5 額滿→full', r.status === 'full', r);
+r = g.call(M3, 'bind', { eventId: E, name: '陳小美', phone: '0933444555', answers: ['湯', '12大區', '2'] });
+ok('S5 名額含同行：剩 1 位、小美要帶 2 位→擋下並說明', !r.ok && /名額只剩 1 位/.test(r.error) && /共 3 位/.test(r.error), r);
+r = g.call(ADMIN, 'eventDetail', { eventId: E }); ok('S5 擋下的人沒有寫進名單', r.attendees.length === 2, r.attendees.length);
 const roster = g.ss.getSheetByName('名單').data.map(x => x[0]);
 ok('S5 額滿的人仍加進名單（下次免填）', roster.includes('陳小美'), roster);
 // S6 取消後補上
@@ -38,6 +39,14 @@ r = g.call(M3, 'register', { eventId: E });
 ok('S6 名額釋出後小美要先回答', r.status === 'need_answers', r);
 r = g.call(M3, 'register', { eventId: E, answers: ['湯', '12大區', '2'] });
 ok('S6 小美登記成功', r.status === 'registered' && r.event.count === 2, r);
+ok('S6 總人數 1+1+(1+2)=4，還沒額滿', r.event.state === 'open' && r.event.guests === 2, r.event);
+r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['湯', '12大區', '甲、乙、丙、丁'] });
+ok('S6b 改回答把同行加到超過名額→擋下', !r.ok && /名額只剩/.test(r.error), r);
+r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['湯', '12大區', '甲、乙、丙'] });
+ok('S6b 改成剛好額滿→可以，狀態變額滿', r.status === 'updated' && r.event.state === 'full', r.event && r.event.state);
+r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['湯', '12大區', '甲'] });
+ok('S6b 額滿時減少同行→可以', r.status === 'updated' && r.event.state === 'open', r.event && r.event.state);
+r = g.call(B, 'listEvents'); ok('S6c 已發布清單也用總人數判斷狀態', r.events.find(e => e.id === E).guests === 1, r.events.find(e => e.id === E));
 // S7 路人權限
 for (const a of ['eventDetail', 'updateEvent', 'deleteEvent', 'setOpen', 'markReminded']) { r = g.call(X, a, { eventId: E, event: { title: 'hack' }, open: false }); ok('S7 路人不能 ' + a, !r.ok, r); }
 r = g.call(X, 'deleteEvents', { eventIds: [E] }); ok('S7 路人不能批次刪除', !r.ok, r);
@@ -45,19 +54,19 @@ r = g.call(X, 'listMembers'); ok('S7 路人不能看成員名單', !r.ok, r);
 r = g.call(X, 'listEvents'); ok('S7 路人只看到自己的活動', r.ok && r.events.length === 0, r.events && r.events.length);
 r = g.call(ADMIN, 'eventDetail', { eventId: E }); ok('S7 管理員可看細節', r.ok && r.attendees.length === 2, r);
 // S8 乙改題目：刪掉「所屬大區」、改「我可以預備」字、加新題
-r = g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), end: tp(T0 + 75 * H), capacity: 2, deadline: tp(T0 + 48 * H), remind: [24, 1],
+r = g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), end: tp(T0 + 75 * H), capacity: 5, deadline: tp(T0 + 48 * H), remind: [24, 1],
   questions: [{ id: 'qa', q: '我可以準備的菜', options: [] }, { id: 'qc', q: '同行人數', options: [] }, { id: 'qd', q: '飲食禁忌', options: [] }] } });
 r = g.call(B, 'eventDetail', { eventId: E });
 const a2 = r.attendees.map(x => x.name + ':' + JSON.stringify(x.answers));
-ok('S8 改題後回答跟著題目', JSON.stringify(r.attendees.map(x => x.answers)) === JSON.stringify([['水果', '0', ''], ['湯', '2', '']]), a2);
+ok('S8 改題後回答跟著題目', JSON.stringify(r.attendees.map(x => x.answers)) === JSON.stringify([['水果', '0', ''], ['湯', '甲', '']]), a2);
 // 加回刪掉的題目
-g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), capacity: 2, deadline: tp(T0 + 48 * H), remind: [24, 1],
+g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), capacity: 5, deadline: tp(T0 + 48 * H), remind: [24, 1],
   questions: [{ id: 'qa', q: '我可以準備的菜' }, { id: 'qc', q: '同行人數' }, { id: 'qd', q: '飲食禁忌' }, { q: '所屬大區', options: ['3大區', '12大區'] }] } });
 r = g.call(B, 'eventDetail', { eventId: E });
 ok('S8 加回同名題目→原回答回來', r.attendees[1].answers[3] === '12大區', r.attendees.map(x => x.answers));
 // S21 成員頁面開著時題目改了（舊順序送出）
 const stale = r.event.questions.map(q => q.id);
-g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), capacity: 2, deadline: tp(T0 + 48 * H),
+g.call(B, 'updateEvent', { eventId: E, event: { title: '年終愛筵', start: tp(T0 + 72 * H), capacity: 5, deadline: tp(T0 + 48 * H),
   questions: [r.event.questions[3], r.event.questions[0], r.event.questions[1], r.event.questions[2]], remind: [24, 1] } });
 r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['炒麵', '1', '素', '12大區'], qids: stale }); // 照舊順序填
 r = g.call(B, 'eventDetail', { eventId: E });
@@ -65,6 +74,7 @@ ok('S21 頁面開著時題目調了順序，回答仍對到正確題目', r.atte
 // S9 停止登記
 g.call(B, 'setOpen', { eventId: E, open: false });
 r = g.call(M3, 'register', { eventId: E }); ok('S9 已登記者仍看到 already', r.status === 'already', r.status);
+r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['炒麵', '1', '素', '12大區'], qids: r.event.questions.map(q => q.id) }); ok('S9 停止登記後不能改回答', !r.ok && /停止登記/.test(r.error), r);
 r = g.call(M1, 'register', { eventId: E }); ok('S9 新人看到 closed', r.status === 'closed', r.status);
 g.call(B, 'setOpen', { eventId: E, open: true });
 // S11 提醒信
@@ -76,8 +86,8 @@ ok('S11 同一提醒不重寄', g.mails.length === 1, g.mails.length);
 // S10 截止
 g.clock.now = T0 + 49 * H;
 r = g.call(M1, 'register', { eventId: E }); ok('S10 過截止→ended', r.status === 'ended', r.status);
-r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['x', 'x', 'x', 'x'] }); ok('S10 截止後還能改回答（記錄現況）', r.status === 'updated', r.status);
-r = g.call(M3, 'cancel', { eventId: E }); ok('S10 截止後還能取消（記錄現況）', r.status === 'cancelled', r.status);
+r = g.call(M3, 'updateAnswers', { eventId: E, answers: ['x', 'x', 'x', 'x'] }); ok('S10 截止後不能改回答', !r.ok && /截止/.test(r.error), r);
+r = g.call(M3, 'cancel', { eventId: E }); ok('S10 截止後仍可取消（不能來的人要讓主辦知道）', r.status === 'cancelled', r.status);
 g.clock.now = T0;
 // S12 公式注入
 r = g.call(X, 'bind', { eventId: E, name: '=HYPERLINK("http://evil","點我")', phone: '0955666777', answers: [] });

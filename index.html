@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.68.1';
+const APP_VERSION = '1.69.0';
 const APP_DATE = '2026/12/24';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -727,8 +727,8 @@ function demoEvent(e) {
   let state = 'open';
   if (!e.open) state = 'closed';
   else if (e.deadline && new Date(e.deadline.replace(' ', 'T')) < new Date('2026-11-06T08:00')) state = 'ended';
-  else if (e.capacity && count >= e.capacity) state = 'full';
   const g = guestInfo(e.questions, (demo.log[e.id] || []).map(r => r[3]), (demo.log[e.id] || []).map(r => r[1]));
+  if (state === 'open' && e.capacity && count + (g ? g.n : 0) >= e.capacity) state = 'full'; // 名額含同行
   const out = { mine: true, ...e, count, guests: g ? g.n : null, guestDupes: g && g.dupes.length ? g.dupes : undefined, state };
   if (e.claimList) out.claims = (e.questions || []).map((_, i) => (demo.log[e.id] || []).map(r => String((r[3] || [])[i] || '').trim()).filter(Boolean));
   return out;
@@ -1125,12 +1125,14 @@ function showResult(r, eventId, redraw = false) {
       done(t('registeredStamp'), '', tf('registeredMessage', {name: esc(r.name)}), `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
       if (!redraw) postRoll(ev, r.names || [r.name], r.name);
       break;
-    case 'already':
-      done(t('registeredStamp'), '', tf('alreadyMessage', {name: esc(r.name)}), `${headcount(ev, ev.count || (r.names || []).length)}${cap}。`);
+    case 'already': {
+      const locked = ['ended', 'closed'].includes(ev.state) && (ev.questions || []).length; // 截止或停止登記後不能再改回答
+      done(t('registeredStamp'), '', tf('alreadyMessage', {name: esc(r.name)}), `${headcount(ev, ev.count || (r.names || []).length)}${cap}。${locked ? `<br>${t('editLocked')}` : ''}`);
       addRepostButton(ev, r.names, r.name);
-      if ((ev.questions || []).length) addEditAnswersButton(eventId, ev, r.name, r.answers || []);
+      if ((ev.questions || []).length && !locked) addEditAnswersButton(eventId, ev, r.name, r.answers || []);
       addCancelButton(eventId, r.name);
       break;
+    }
     case 'full':        done(t('fullStamp'), 'ink', t('fullMessage'), t('fullHelp')); break;
     case 'ended':       done(t('closedStamp'), 'ink', t('endedMessage'), t('contactOrganizer')); break;
     case 'closed':      done(t('closedStamp'), 'ink', t('closedMessage'), t('contactOrganizer')); break;
@@ -1260,11 +1262,17 @@ function bindForm(eventId, ev, warn = '') {
       if (hasQ) { body.answers = collectAnswers(ev); body.qids = answerQids(ev); }
       showResult(await api('bind', body), eventId);
     } catch (e) {
-      toast(e.message); btn.disabled = false; btn.textContent = t('confirmSignup');
+      formError(btn, e.message); btn.disabled = false; btn.textContent = t('confirmSignup');
     }
   };
 }
 
+/** 送出失敗的原因留在按鈕上方（例如「名額只剩 1 位」），不會一閃就消失 */
+function formError(btn, msg) {
+  let p = btn.parentNode.querySelector('.form-error');
+  if (!p) { p = document.createElement('p'); p.className = 'warn form-error'; p.setAttribute('role', 'alert'); btn.parentNode.insertBefore(p, btn); }
+  p.textContent = translateMessage(msg);
+}
 /** 已登記的人可以修改回答 */
 function addEditAnswersButton(eventId, ev, name, answers) {
   const box = document.querySelector('.solo');
@@ -1291,7 +1299,7 @@ function answerForm(eventId, ev, name, current) {
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = t('submitting');
     try { LAST_ANSWERS = collectAnswers(ev); showResult(await api(editing ? 'updateAnswers' : 'register', { eventId, answers: LAST_ANSWERS, qids: answerQids(ev) }), eventId); }
-    catch (e) { toast(e.message); btn.disabled = false; btn.textContent = label; }
+    catch (e) { formError(btn, e.message); btn.disabled = false; btn.textContent = label; }
   };
 }
 
@@ -1438,7 +1446,7 @@ function eventForm(d) {
         ${f('capacity', 'capacity', 'type="number" inputmode="numeric" min="0" placeholder="不限" data-i18n-placeholder="unlimited"')}
         ${f('deadline', 'deadline', 'type="datetime-local"')}
       </div>
-      <div class="help" data-i18n="capacityHelp">都可以留白。額滿或過了截止時間，登記會自動停止。</div>
+      <div class="help" data-i18n="capacityHelp">名額是總人數，包含同行人數。都可以留白。額滿或過了截止時間，登記會自動停止，也不能再修改回答。</div>
     </div>
     <div class="group remind-pick"><h2 data-i18n="reminders">活動前提醒</h2>
       <div class="r-opts" role="group" aria-label="提醒時段" data-i18n-aria-label="reminderTimes">
@@ -1887,7 +1895,7 @@ function renderSentList() {
         ${isPast(e) ? `<span class="state over">${t('eventEnded')}</span>` : stateTag(e.state)}${dueReminders(e).length ? ` <span class="state remind">${t('reminderDue')}</span>` : ''}
       </div>
       ${e.plan && !e.plan.signup ? `<div class="count"><b>${planGap(e.plan) || '✓'}</b><small>${planGap(e.plan) ? t('serviceNeeded') : t('serviceFilled')}</small></div>`
-        : `<div class="count"><b>${e.count}</b><small>${e.capacity ? tf('capacityUnit', {n:e.capacity}) : t('countUnit')}${hasGuests(e) ? `<br>${tf('totalUnit', {n: totalOf(e)})}` : ''}</small></div>`}
+        : `<div class="count"><b>${e.capacity ? totalOf(e) : e.count}</b><small>${e.capacity ? tf('capacityUnit', {n:e.capacity}) : t('countUnit')}${hasGuests(e) ? `<br>${e.capacity ? tf('regPlusGuests', {n: e.count, guests: e.guests}) : tf('totalUnit', {n: totalOf(e)})}` : ''}</small></div>`}
     </button>`).join('')}</div>`;
   panel.querySelectorAll('[data-open]').forEach(b => b.addEventListener('pointerdown', () => { if (!DETAIL_CACHE[b.dataset.open]) fetchDetail(b.dataset.open).catch(() => {}); }, { once: true }));
   panel.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
@@ -1958,7 +1966,7 @@ async function renderDetail(id) {
   const here = () => ROUTE.view === 'detail' && ROUTE.id === id;
   const cached = DETAIL_CACHE[id], ev0 = EVENTS.find(x => x.id === id);
   if (cached) drawDetail(cached);
-  else view(`<div class="subbar"><button class="back" id="back">‹ ${t('published')}</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.count}</b><span>${ev0.capacity ? tf('capacityUnit', {n:ev0.capacity}) : t('countUnit')}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
+  else view(`<div class="subbar"><button class="back" id="back">‹ ${t('published')}</button></div>${ev0 ? ticket(ev0, `<div class="stub tally"><b>${ev0.capacity ? totalOf(ev0) : ev0.count}</b><span>${ev0.capacity ? tf('capacityUnit', {n:ev0.capacity}) : t('countUnit')}</span>${stateTag(ev0.state)}</div>`) : ''}${loading()}`);
   if (!cached) $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   let d;
   try { d = await fetchDetail(id); }
@@ -1974,7 +1982,7 @@ function drawDetail(d, keepScroll) {
 
   view(`
     <div class="subbar"><button class="back" id="back">‹ ${t('published')}</button><button class="btn plain small" id="edit">✏️ ${t('edit')}</button></div>
-    ${ticket(ev, signupOn ? `<div class="stub tally"><b>${ev.count}</b><span>${ev.capacity ? tf('capacityUnit', {n:ev.capacity}) : t('countUnit')}${hasGuests(ev) ? `<br><small>${tf('guestsTotal', {guests:ev.guests, total:totalOf(ev)})}${dupeNote(ev) ? `<br><small class="muted">${esc(dupeNote(ev))}</small>` : ''}</small>` : ''}</span>${stateTag(ev.state)}</div>`
+    ${ticket(ev, signupOn ? `<div class="stub tally"><b>${ev.capacity ? totalOf(ev) : ev.count}</b><span>${ev.capacity ? tf('capacityUnit', {n:ev.capacity}) : t('countUnit')}${hasGuests(ev) ? `<br><small>${ev.capacity ? tf('regPlusGuests', {n: ev.count, guests: ev.guests}) : tf('guestsTotal', {guests:ev.guests, total:totalOf(ev)})}${dupeNote(ev) ? `<br><small class="muted">${esc(dupeNote(ev))}</small>` : ''}</small>` : ''}</span>${stateTag(ev.state)}</div>`
       : `<div class="stub tally"><b>${planGap(ev.plan)}</b><span>${planGap(ev.plan) ? t('serviceNeededShort') : t('serviceFull')}</span></div>`)}
     <div class="btn-row" ${signupOn ? '' : 'style="grid-template-columns:1fr"'}>
       <button class="btn send" id="share">${t('sendGroup')}</button>
@@ -2272,7 +2280,7 @@ const TOUR_STEPS = [
   { since: 1, tab: 'new', target: () => groupOf('[data-k=title]'), title: '活動名稱與時間',
     text: '填活動名稱；開始和結束時間用選的，只有開始時間也可以。地點照實寫。' },
   { since: 1, tab: 'new', target: () => groupOf('[data-k=capacity]'), title: '名額與登記截止',
-    text: '都可以留白。額滿或過了截止時間，登記會自動停止。' },
+    text: '名額是總人數，包含同行人數。都可以留白。額滿或過了截止時間，登記會自動停止，也不能再修改回答。' },
   { since: 8, tab: 'new', target: () => q1('.remind-pick'), title: '活動前提醒',
     text: '勾選要在活動前 7 天、24 小時或 1 小時提醒。到了時間會寄 Email 通知你（不用開著平台），點信裡的按鈕、選群組，提醒卡就發出去了。' },
   { since: 1, tab: 'new', target: () => groupOf('.img-pick'), title: '活動圖片',

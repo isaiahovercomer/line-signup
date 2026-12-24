@@ -187,3 +187,5 @@ Object.assign(I18N.zh, { needNamePhone: '請填寫姓名和完整手機號碼' }
 Object.assign(I18N.en, { needNamePhone: 'Please enter your name and full mobile number.' });
 Object.assign(I18N.zh, { eventCreated: '活動已建立', eventCreatedHelp: '按下面的按鈕，選擇要發送的群組', pickGroupsSend: '選擇群組發送', notSendNow: '先不要發送' });
 Object.assign(I18N.en, { eventCreated: 'Event created', eventCreatedHelp: 'Select the button below to choose the groups to send it to.', pickGroupsSend: 'Choose groups to send', notSendNow: 'Not now' });
+Object.assign(I18N.zh, { capacity: '人數上限（含同行）', capacityHelp: '名額是總人數，包含同行人數。都可以留白。額滿或過了截止時間，登記會自動停止，也不能再修改回答。', regPlusGuests: '登記 {n} 人＋同行 {guests} 位', editLocked: '登記已截止，不能再修改回答。' });
+Object.assign(I18N.en, { capacity: 'Maximum attendees (including guests)', capacityHelp: 'Capacity counts everyone, including guests. Both are optional. Signup closes, and answers can no longer be changed, when capacity is reached or the deadline passes.', regPlusGuests: '{n} signed up + {guests} guests', editLocked: 'Signup has closed, so answers can no longer be changed.' });

@@ -320,14 +320,28 @@ function ensureClaimHeader() {
   if (!c.getValue()) c.setValue('認領表模式').setFontWeight('bold');
 }
 
-/** 活動狀態：open 報名中、full 額滿、ended 已過截止時間、closed 主辦人停止 */
-function stateOf(ev, count) {
+/** 活動狀態：open 報名中、full 額滿、ended 已過截止時間、closed 主辦人停止
+    people＝總人數（登記的人＋同行人數），名額是跟總人數比 */
+function stateOf(ev, people) {
   if (!ev.open) return 'closed';
   const dl = parseTime(ev.deadline);
   if (dl && new Date() > dl) return 'ended';
-  if (ev.capacity && count >= ev.capacity) return 'full';
+  if (ev.capacity && people >= ev.capacity) return 'full';
   return 'open';
 }
+/** 總人數＝登記的人＋同行人數（重複的名字只算一次） */
+function peopleOf(ev, log) { const g = guestsOf(ev, log); return log.length + (g ? g.n : 0); }
+/** 加上這筆（或改成這筆）回答後，會不會超過名額；超過就擋下並說明還剩幾位 */
+function checkRoom(ev, before, after) {
+  if (!ev.capacity) return;
+  const was = peopleOf(ev, before), now = peopleOf(ev, after);
+  if (now > ev.capacity && now > was) {
+    const left = Math.max(0, ev.capacity - was), mine = now - was;
+    throw new Error('名額只剩 ' + left + ' 位（含同行），這次登記共 ' + mine + ' 位。請減少同行人數，或聯絡主辦人。');
+  }
+}
+/** 截止或停止登記後，不能再修改回答 */
+const LOCKED = { ended: '登記已經截止，不能再修改回答。有需要請聯絡主辦人。', closed: '主辦人已停止登記，不能再修改回答。有需要請聯絡主辦人。' };
 
 function logOf(eventId) { return rows(SH.LOG).filter(r => String(r[1]) === String(eventId)); }
 
@@ -335,7 +349,7 @@ function withStats(ev, log) {
   log = log || logOf(ev.id);
   const count = log.length;
   const g = guestsOf(ev, log);
-  const out = Object.assign({}, ev, { count, guests: g ? g.n : null, guestDupes: g && g.dupes.length ? g.dupes : undefined, state: stateOf(ev, count) });
+  const out = Object.assign({}, ev, { count, guests: g ? g.n : null, guestDupes: g && g.dupes.length ? g.dupes : undefined, state: stateOf(ev, count + (g ? g.n : 0)) });
   if (ev.claimList) out.claims = claimLists(ev, log);
   return out;
 }
@@ -613,15 +627,16 @@ function deleteTemplate(user, title) {
 /** 管理員看到全部活動，其他人只看到自己建立的 */
 function listEvents(user) {
   const log = rows(SH.LOG);
-  const counts = {};
-  log.forEach(r => { counts[r[1]] = (counts[r[1]] || 0) + 1; });
+  const byEvent = {};
+  log.forEach(r => { (byEvent[r[1]] = byEvent[r[1]] || []).push(r); });
   const all = isPublisher(user.userId);
   return rows(SH.EVENTS).filter(r => all || creatorOf(r) === user.userId).reverse().slice(0, 50).map(r => {
     const ev = rowToEvent(r);
     ev.creator = String(r[EV.CREATOR] || '').replace(/\s*\(U[0-9a-f]+\)\s*$/, '');
     ev.mine = creatorOf(r) === user.userId; // 套用舊活動時只列自己建立的
-    const count = counts[ev.id] || 0;
-    return Object.assign(ev, { count, state: stateOf(ev, count) });
+    const mine = byEvent[ev.id] || [];
+    const g = guestsOf(ev, mine);
+    return Object.assign(ev, { count: mine.length, guests: g ? g.n : null, state: stateOf(ev, peopleOf(ev, mine)) });
   });
 }
 
@@ -755,7 +770,7 @@ function register(user, eventId, answers, qids) {
     if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
     const log = logOf(ev.id);
     const lines = () => log.map(rollLine);
-    const state = stateOf(ev, log.length);
+    const state = stateOf(ev, peopleOf(ev, log));
 
     const rs = sheet(SH.ROSTER);
     const data = rs.getDataRange().getValues();
@@ -776,6 +791,7 @@ function register(user, eventId, answers, qids) {
 
     const { ans, readable } = cleanAnswers(ev, answers, qids);
     const entry = [new Date(), ev.id, safeSheetText(ev.title), safeSheetText(name), safeSheetText(user.displayName), user.userId, safeSheetText(readable), JSON.stringify(ans)];
+    checkRoom(ev, log, log.concat([entry])); // 名額含同行：這個人連同行人數放不下就擋下
     sheet(SH.LOG).appendRow(entry);
     log.push(entry);
     return { ok: true, status: 'registered', name, event: withStats(ev, log), names: lines(), rows: rollRows(log) };
@@ -914,9 +930,13 @@ function updateAnswers(user, eventId, answers, qids) {
     if (!ev) throw new Error('找不到這個活動，可能已經被刪除');
     const sh = sheet(SH.LOG);
     const data = sh.getDataRange().getValues();
+    const before = logOf(ev.id);
+    const st = stateOf(ev, peopleOf(ev, before));
+    if (LOCKED[st]) throw new Error(LOCKED[st]);
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][1]) === ev.id && String(data[i][5]) === user.userId) {
         const { ans, readable } = cleanAnswers(ev, answers, qids);
+        checkRoom(ev, before, before.map(r => String(r[5]) === user.userId ? r.slice(0, 7).concat([JSON.stringify(ans)]) : r));
         sh.getRange(i + 1, 7, 1, 2).setValues([[safeSheetText(readable), JSON.stringify(ans)]]);
         const log = logOf(ev.id);
         return { ok: true, status: 'updated', name: String(data[i][3]), event: withStats(ev, log), names: log.map(rollLine), rows: rollRows(log) };
