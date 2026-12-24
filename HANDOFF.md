@@ -50,7 +50,7 @@
 | GitHub repo | `isaiahovercomer/line-signup`（main，GitHub Pages 自動部署） |
 | 最新 commit | `38d209f` |
 | LINE | Provider「CITC」，LINE Login channel `2012412693`（Published、2FA 關），LIFF `2012412693-a7phfbWa`（openid、profile、chat_message.write、shareTargetPicker） |
-| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 39 版（v1.69.0，2026-12-24）** |
+| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 40 版（v1.70.0，2026-12-24）** |
 | Web app 網址 | `https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec`（固定不變） |
 | 平台試算表 | 「活動報名」 ID `1oUiWXsK8W3JzcptAd2STYm1XQ3g4I4QFH_yhQRVzrZU` |
 | 聚會安排試算表 | ID `1F2c5ZF4Rt8KFaoSy3ojxl9wHT7lD3Z9ttmPFMHWTs8Q`（分頁：主日預備聚會、事奉交通） |
@@ -68,6 +68,7 @@
 3. **前端**：正式站是 Cloudflare Pages `line-signup.pages.dev`（push 到 GitHub 不會自動上線）。打包 `index.html i18n.js psrp.js sw.js manifest.webmanifest _headers icons img` 成 zip，用 Claude in Chrome 到 Cloudflare → Workers & Pages → line-signup → Create deployment 上傳，Save and deploy。上線後檢查首頁 `APP_VERSION`。
 4. **後端**：用 Claude in Chrome 開 Apps Script 專案 `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`。先比對線上程式碼和 repo 上一版是否相同（不同代表有別的改動，先別覆蓋），再把 raw.githubusercontent 的新 Code.gs 放進編輯器、Ctrl+S，部署 → 管理部署作業 → 鉛筆 → 建立新版本 → 部署（網址不變）。
    改版號：`sh scripts/bump-version.sh [patch|major]`。修正紀錄寫進 `CHANGELOG.md`。
+   同時有別的對話在改這個平台時：部署前先 `git pull`（或 rebase 到最新的 main）再打包，不然上傳的 zip 會把別人剛上線的檔案（例如 `psrp.js`）蓋掉。
 5. 新功能要在使用教學加一步（`since: 新版本`），並把 `TOUR_VERSION` 加 1。
 
 ---
