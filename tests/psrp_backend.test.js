@@ -95,8 +95,9 @@ H(amy, { op: 'report', unit: U16, district: '中三', venue: '甲', values: { '�
 ok(cells('AF31', 'AG31', 'AH31') === '7,0,3', '中三 第十二篇日間班 → AF31,AG31,AH31 = ' + cells('AF31', 'AG31', 'AH31'));
 H(amy, { op: 'report', unit: U7, district: '北二', venue: '乙', values: { '社區': 40, '青職': 9, '兒童家長': 6 } }, true);
 ok(cells('AC10', 'AD10', 'AE10') === '40,9,6', '北二 第四五六篇週末班 → AC10,AD10,AE10');
-H(amy, { op: 'remove', unit: U1, district: '南一', venue: '十會所' }, true);
+r = H(amy, { op: 'remove', unit: U1, district: '南一', venue: '十會所' }, true);
 ok(cells('E6', 'F6', 'G6') === '20,5,1', '刪掉十會所 → 20,5,1');
+ok(r.venueLeft === 0 && r.venueGone === true && r.venues['南一'].join() === '九會所', '十會所沒有其他回報了 → 場地名稱也從名單移除');
 H(amy, { op: 'remove', unit: U7, district: '北二', venue: '乙' }, true);
 ok(cells('AC10', 'AD10', 'AE10') === ',,', '該區最後一筆刪掉 → 格子清空');
 
@@ -119,7 +120,30 @@ H(amy, { op: 'report', unit: U1, district: '西一', venue: '新的', values: { 
 console.log('場地改名、重寫、開機資料');
 H(amy, { op: 'venueRename', district: '南一', venue: '九會所', to: '第九會所' }, true);
 ok(data.getSheetByName('訓練回報').V.some(r => r[3] === '第九會所') && !data.getSheetByName('訓練回報').V.some(r => r[3] === '九會所'), '改名後回報紀錄跟著改');
-ok(throws(() => H(amy, { op: 'venueRemove', district: '南一', venue: '第九會所' }, true), /還有回報紀錄/), '還有回報的場地不能刪');
+ok(throws(() => H(amy, { op: 'venueRemove', district: '南一', venue: '第九會所' }, true), /^VENUE_HAS_REPORTS:1$/), '還有回報的場地：先回報有幾筆，不直接刪');
+
+console.log('場地名單與回報的連動');
+H(amy, { op: 'setAllowNewVenue', allow: true }, true);
+H(bob, { op: 'report', unit: U1, district: '中一', venue: '泳在家', values: { '社區': 1, '青職': 1, '兒童家長': 1 } });
+H(bob, { op: 'report', unit: '第一篇｜日間班（12/30）', district: '中一', venue: '泳在家', values: { '社區': 2, '青職': 1, '兒童家長': 1 } });
+r = H(bob, { op: 'remove', unit: U1, district: '中一', venue: '泳在家' });
+ok(r.venueLeft === 1 && r.venueGone === false && r.venues['中一'].join() === '泳在家' && cells('E13', 'F13', 'G13') === ',,', '刪掉其中一班：其他班還有 1 筆 → 場地名稱留著，這一班的格子清空');
+r = H(bob, { op: 'remove', unit: '第一篇｜日間班（12/30）', district: '中一', venue: '泳在家' });
+ok(r.venueLeft === 0 && r.venueGone === true && !r.venues['中一'] && cells('H13', 'I13', 'J13') === ',,', '最後一筆也刪掉 → 場地名稱自動從名單移除，格子清空');
+H(amy, { op: 'venueAdd', district: '中一', venue: '管理員加的' }, true);
+H(bob, { op: 'report', unit: U1, district: '中一', venue: '管理員加的', values: { '社區': 3 } });
+r = H(bob, { op: 'remove', unit: U1, district: '中一', venue: '管理員加的' });
+ok(r.venueLeft === 0 && r.venueGone === false && r.venues['中一'].join() === '管理員加的', '管理員在管理頁加的場地：回報刪光了名稱也留著');
+H(bob, { op: 'report', unit: U1, district: '中二', venue: '測試場', values: { '社區': 5, '青職': 2, '兒童家長': 1 } });
+H(bob, { op: 'report', unit: U16, district: '中二', venue: '測試場', values: { '社區': 4, '青職': 0, '兒童家長': 0 } });
+H(amy, { op: 'report', unit: U1, district: '中二', venue: '正式場', values: { '社區': 10, '青職': 1, '兒童家長': 0 } }, true);
+ok(cells('E14', 'F14', 'G14') === '15,3,1' && cells('AF30', 'AG30', 'AH30') === '4,0,0', '清除前：中二 夜間班 15,3,1；第十二篇日間班 4,0,0');
+ok(throws(() => H(bob, { op: 'venueRemove', district: '中二', venue: '測試場', force: true }), /只有管理員/), '非管理員不能連同回報刪除場地');
+r = H(amy, { op: 'venueRemove', district: '中二', venue: '測試場', force: true }, true);
+ok(r.removed === 2 && r.venues['中二'].join() === '正式場' && cells('E14', 'F14', 'G14') === '10,1,0' && cells('AF30', 'AG30', 'AH30') === ',,', '管理員連同回報刪除場地：2 筆回報刪掉，統計表重算（夜間班剩 10,1,0；日間班清空），名單只剩正式場');
+ok(!JSON.stringify(data.getSheetByName('訓練回報').V).includes('測試場') && data.getSheetByName('訓練異動').V.some(x => x[1] === '清除場地' && x[5] === '測試場' && x[6] === '2 筆回報'), '回報紀錄裡沒有測試場了；異動紀錄留下一筆「清除場地」');
+H(amy, { op: 'remove', unit: U1, district: '中二', venue: '正式場' }, true); H(amy, { op: 'venueRemove', district: '中一', venue: '管理員加的' }, true);
+H(amy, { op: 'setAllowNewVenue', allow: false }, true);
 stats.V[5][4] = 999; const rs = H(amy, { op: 'resync' }, true); ok(cells('E6') === '20' && rs.cells === 9, '重寫統計表：被手動改掉的 E6 回到 20，共重寫 ' + rs.cells + ' 格');
 const b = H(bob, { op: 'boot' });
 ok(b.units.length === 16 && b.districts.length === 10 && b.me.isAdmin === false && b.allowNewVenue === false, 'boot：16 班、10 區、權限正確');
