@@ -38,6 +38,7 @@
 - 統計表是哪一份、寫入哪個分頁，記在「訓練設定」工作表（不寫在程式裡）；管理頁可以換。下一次訓練建好新分頁後，到管理頁把「寫入的分頁」換過去就能用。
 - 要填哪些格子是讀統計表的標題列判斷的：「照顧區/基數/青職基數」那一列是欄位，上一列是班，再上一列是篇；佔基數比、總數、平均、公式格都不會被當成要填的。
 - 人數算法：總人數＝青職＋社區（含大專）；兒童家長是其中的人數，不另外加。回報頁、完成畫面、進度表、圖卡上都有這句說明。
+- 場地名單（「訓練場地」工作表）：回報時自動加進名單的場地，最後一筆回報被刪掉就會一併移除；管理員在管理頁加的（「來源」欄＝管理）會留著。管理頁刪除有回報的場地時，再按一次會連同回報一起刪、統計表重算。
 - 有回報紀錄的格子以回報紀錄為準（直接改統計表會在下次回報時被加總蓋掉）；管理頁有「依回報紀錄重寫統計表」。
 - 測試：`node tests/psrp_layout.test.js <統計表 JSON>`、`node tests/psrp_backend.test.js <統計表 JSON>`、`python3 tests/psrp_shots.py`；預覽 `index.html?demo&psrp&notour`（`&pv=first|done|empty`、`&today=2026-12-30&hour=20`、`&tab=progress|send|admin`）。
 
@@ -50,7 +51,7 @@
 | GitHub repo | `isaiahovercomer/line-signup`（main，GitHub Pages 自動部署） |
 | 最新 commit | `38d209f` |
 | LINE | Provider「CITC」，LINE Login channel `2012412693`（Published、2FA 關），LIFF `2012412693-a7phfbWa`（openid、profile、chat_message.write、shareTargetPicker） |
-| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 40 版（v1.70.0，2026-12-24）** |
+| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 41 版（v1.70.1，2026-12-25）** |
 | Web app 網址 | `https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec`（固定不變） |
 | 平台試算表 | 「活動報名」 ID `1oUiWXsK8W3JzcptAd2STYm1XQ3g4I4QFH_yhQRVzrZU` |
 | 聚會安排試算表 | ID `1F2c5ZF4Rt8KFaoSy3ojxl9wHT7lD3Z9ttmPFMHWTs8Q`（分頁：主日預備聚會、事奉交通） |
