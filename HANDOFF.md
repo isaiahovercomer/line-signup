@@ -51,7 +51,7 @@
 | GitHub repo | `isaiahovercomer/line-signup`（main，GitHub Pages 自動部署） |
 | 最新 commit | `38d209f` |
 | LINE | Provider「CITC」，LINE Login channel `2012412693`（Published、2FA 關），LIFF `2012412693-a7phfbWa`（openid、profile、chat_message.write、shareTargetPicker） |
-| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 41 版（v1.70.1，2026-12-25）** |
+| Apps Script | 專案「活動報名後端」 ID `1IQoCBioraqDkxv25SX_pJR68ocQ_ldALdgnt7b2Ta6D_XQ3wmg_8vjpa`，**目前第 41 版（v1.70.1，2026-12-25）**；v1.70.2 的 Code.gs（提醒寄成功才標記、補寄、「提醒錯誤」隱藏工作表）尚未部署到 Apps Script |
 | Web app 網址 | `https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec`（固定不變） |
 | 平台試算表 | 「活動報名」 ID `1oUiWXsK8W3JzcptAd2STYm1XQ3g4I4QFH_yhQRVzrZU` |
 | 聚會安排試算表 | ID `1F2c5ZF4Rt8KFaoSy3ojxl9wHT7lD3Z9ttmPFMHWTs8Q`（分頁：主日預備聚會、事奉交通） |
