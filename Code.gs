@@ -1054,6 +1054,16 @@ function untilText(start) {
   return '還有 ' + Math.round(ms / 86400000) + ' 天';
 }
 
+/** 提醒寄送失敗時記在隱藏的「提醒錯誤」工作表，方便管理員查原因（不影響其他提醒） */
+function reminderError(kind, id, message) {
+  try {
+    const ss = SpreadsheetApp.getActive();
+    let sh = ss.getSheetByName('提醒錯誤');
+    if (!sh) { sh = ss.insertSheet('提醒錯誤'); sh.appendRow(['時間', '類型', '代碼', '錯誤']); sh.hideSheet(); }
+    sh.appendRow([new Date(), kind, safeSheetText(String(id)), safeSheetText(String(message || '').slice(0, 500))]);
+  } catch (e) { console.warn('記錄提醒錯誤失敗：' + e.message); }
+}
+
 function remindTick() {
   try { repairShiftedAnswersOnce(); } catch (e) { console.warn('修復回答失敗：' + e.message); }
   if (weeklyRows().length) ensureWeeklyTrigger(); // 每週二的觸發器不存在就補建（只會建一次）
@@ -1066,9 +1076,9 @@ function remindTick() {
     const due = ev.remind.filter(h => now >= new Date(start.getTime() - h * 3600000));
     const notified = cleanRemind(r[EV.NOTIFIED]);
     if (!due.some(h => !notified.includes(h) && !ev.reminded.includes(h))) continue;
-    sh.getRange(i + 1, EV.NOTIFIED + 1).setValue(cleanRemind(notified.concat(due)).join(','));
+    const markNotified = () => sh.getRange(i + 1, EV.NOTIFIED + 1).setValue(cleanRemind(notified.concat(due)).join(','));
     const to = getNotifyEmail({ userId: creatorOf(r) });
-    if (!to) continue;
+    if (!to) { markNotified(); continue; } // 沒設定 Email：不用寄，直接標記
     const when = untilText(start);
     const link = 'https://liff.line.me/' + CONFIG.LIFF_ID + '?remind=' + encodeURIComponent(ev.id);
     const count = logOf(ev.id).length;
@@ -1081,7 +1091,8 @@ function remindTick() {
           + '<p><a href="' + link + '" style="display:inline-block;background:#3A6848;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發提醒到群組</a></p>'
           + '<p style="color:#888;font-size:12px">在手機上點按鈕會開啟 LINE，選群組就能送出提醒卡。不想再收到這類信，可在平台「新活動 → 提醒」清空 Email。</p>',
       });
-    } catch (e) { console.warn('寄送提醒失敗：' + e.message); }
+      markNotified(); // 寄成功才標記；寄失敗下次（15 分鐘後）再試，直到活動開始
+    } catch (e) { reminderError('活動', ev.id, e.message); }
   }
 }
 
@@ -1130,7 +1141,7 @@ function weeklyRows() {
   const sh = weeklySheet(), v = sh.getDataRange().getValues();
   return v.slice(1).map((r, i) => ({ index: i + 2, id: String(r[WK.ID]), owner: String(r[WK.OWNER]), ownerName: String(r[WK.NAME]), sheetId: String(r[WK.SHEET]), sheetName: String(r[WK.TITLE]),
     weeks: (() => { try { return JSON.parse(r[WK.WEEKS] || '{}'); } catch (e) { return {}; } })(), lastSent: r[WK.SENT] instanceof Date ? fmt(r[WK.SENT], 'yyyy-MM-dd HH:mm') : String(r[WK.SENT] || ''),
-    day: wkNum(r[WK.DAY], 2, 1, 7), hour: wkNum(r[WK.HOUR], WEEKLY_HOUR, 0, 23), notified: String(r[WK.NOTIFIED] || '') })).filter(x => x.id);
+    created: r[WK.CREATED] instanceof Date ? r[WK.CREATED] : null, day: wkNum(r[WK.DAY], 2, 1, 7), hour: wkNum(r[WK.HOUR], WEEKLY_HOUR, 0, 23), notified: String(r[WK.NOTIFIED] || '') })).filter(x => x.id);
 }
 function wkNum(v, def, lo, hi) { const n = Number(v); return v === '' || v == null || isNaN(n) ? def : Math.max(lo, Math.min(hi, Math.round(n))); }
 function findWeekly(id) { const w = weeklyRows().find(x => x.id === String(id)); if (!w) throw new Error('找不到這個每週提醒，可能已經刪除'); return w; }
@@ -1259,18 +1270,24 @@ function weeklyMeeting(t, v, h, first, col) {
   })) };
 }
 
-/** 每小時跑一次：寄給「設定的星期和時間」剛好是現在的人（同一小時只寄一次） */
+/** 每小時跑一次：寄給「設定的星期和時間」到了的人（同一次排定時間只寄一次）。
+ *  寄成功才標記；觸發器漏跑或寄失敗時，排定時間後 WEEKLY_RETRY_HOURS 小時內每小時補寄 */
+const WEEKLY_RETRY_HOURS = 6;
 function weeklyTick() {
   const link = id => 'https://liff.line.me/' + CONFIG.LIFF_ID + '?weekly=' + encodeURIComponent(id);
-  const now = new Date(), day = Number(fmt(now, 'u')), hour = Number(fmt(now, 'H')), stamp = fmt(now, 'yyyy-MM-dd HH');
+  const now = new Date(), day = Number(fmt(now, 'u')), hour = Number(fmt(now, 'H'));
   weeklyRows().forEach(w => {
-    if (w.day !== day || w.hour !== hour || w.notified === stamp) return;
-    weeklySheet().getRange(w.index, WK.NOTIFIED + 1).setValue(stamp);
+    const elapsed = (((day - w.day) * 24 + hour - w.hour) % 168 + 168) % 168; // 距離最近一次排定時間幾小時
+    if (elapsed >= WEEKLY_RETRY_HOURS) return;
+    const scheduled = new Date(now.getTime() - elapsed * 3600000), stamp = fmt(scheduled, 'yyyy-MM-dd HH');
+    if (w.notified === stamp) return;
+    if (w.created && w.created.getTime() > scheduled.getTime() + 3600000) return; // 排定時間之後才建立的，不補寄
+    const mark = () => weeklySheet().getRange(w.index, WK.NOTIFIED + 1).setValue(stamp);
     const to = getNotifyEmail({ userId: w.owner });
-    if (!to) return;
+    if (!to) { mark(); return; }
     let d;
-    try { d = weeklyDigest(w); } catch (e) { console.warn('每週提醒 ' + w.sheetName + '：' + e.message); return; }
-    if (!d.sundays.length) return;
+    try { d = weeklyDigest(w); } catch (e) { reminderError('每週', w.id, e.message); return; }
+    if (!d.sundays.length) { mark(); return; }
     const body = d.sundays.map(s => '<h3 style="margin:16px 0 4px">' + s.label + '</h3>' + s.meetings.map(m =>
       '<p style="margin:4px 0"><b>' + m.name + '</b>' + (m.span ? '（' + m.span + '）' : '') + '<br>' + m.items.map(i =>
         (i.time ? i.time + ' ' : '') + i.content + '：' + (i.people.join('、') || i.labeled.filter(l => l.value || l.gap).map(l => l.label + ' ' + (l.value || '待安排')).join('；') || (i.gap ? '<span style="color:#B03A2E">待安排</span>' : '—'))).join('<br>') + '</p>').join('')).join('');
@@ -1282,7 +1299,8 @@ function weeklyTick() {
           + '<p><a href="' + link(w.id) + '" style="display:inline-block;background:#2F3343;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">打開平台，發到群組</a></p>' + body
           + '<p style="color:#888;font-size:12px">內容直接取自試算表「' + w.sheetName + '」；要修改請改試算表，再按一次按鈕就是最新的。</p>',
       });
-    } catch (e) { console.warn('寄送每週提醒失敗：' + e.message); }
+      mark();
+    } catch (e) { reminderError('每週', w.id, e.message); }
   });
 }
 

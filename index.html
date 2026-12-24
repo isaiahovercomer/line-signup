@@ -609,7 +609,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.70.0';
+const APP_VERSION = '1.70.1';
 const APP_DATE = '2026/12/24';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
@@ -805,7 +805,7 @@ async function demoApi(action, d) {
 /* ---------- 平台通行證：登入一次，60 天內不用再登入 ---------- */
 const SESSION_KEY = 'signup.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
-const setSession = s => { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })) : (localStorage.removeItem(SESSION_KEY), localStorage.removeItem('signup.cache')); } catch (e) {} };
+const setSession = s => { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })) : (localStorage.removeItem(SESSION_KEY), localStorage.removeItem('signup.cache'), forgetDetails()); } catch (e) {} };
 const DRAFT_KEY = 'signup.draft';
 
 /* ---------- 平台資料快取：先用上次的資料立刻畫面，背景再更新 ---------- */
@@ -1332,6 +1332,7 @@ async function publisherFlow() {
     restoreDraft(); firstPaint();
     BOOT.then(([me, r]) => {
       const switched = me.userId !== ME.userId || me.isAdmin !== ME.isAdmin;
+      if (switched) forgetDetails(); // 換了帳號或權限：上一位的登記名單不能留在手機上
       ME = me; EVENTS = r.events; TEMPLATES = r.templates || []; NOTIFY_EMAIL = r.notifyEmail || '';
       writeCache();
       if (switched) render(); else softRefresh();
@@ -1950,6 +1951,11 @@ const saveDetails = () => {
   if (!CACHE_OK) return;
   try { const keep = Object.keys(DETAIL_CACHE).slice(-15); const o = {}; keep.forEach(k => { o[k] = DETAIL_CACHE[k]; }); localStorage.setItem(DETAIL_KEY, JSON.stringify(o)); } catch (e) {}
 };
+/** 清掉手機上存的詳情（登記名單）：登出、刪除個資、換帳號時用 */
+function forgetDetails() {
+  try { Object.keys(DETAIL_CACHE).forEach(k => delete DETAIL_CACHE[k]); } catch (e) {}
+  try { localStorage.removeItem('signup.detail'); } catch (e) {}
+}
 function fetchDetail(id) {
   if (!DETAIL_PENDING[id]) DETAIL_PENDING[id] = api('eventDetail', { eventId: id })
     .then(d => { delete DETAIL_CACHE[id]; DETAIL_CACHE[id] = d; saveDetails(); return d; })
@@ -1973,7 +1979,12 @@ async function renderDetail(id) {
   if (!cached) $('back').onclick = () => { TAB = 'sent'; go({ view: 'tabs' }); };
   let d;
   try { d = await fetchDetail(id); }
-  catch (e) { toast(e.message); return; }
+  catch (e) {
+    toast(e.message);
+    // 伺服器拒絕（沒有權限、活動已刪除）：不再顯示手機上存的名單；單純斷網才保留
+    if (!(e instanceof TypeError) && DETAIL_CACHE[id]) { delete DETAIL_CACHE[id]; saveDetails(); if (cached && here()) { TAB = 'sent'; go({ view: 'tabs' }); } }
+    return;
+  }
   if (here()) drawDetail(d, !!cached);
 }
 
