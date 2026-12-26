@@ -1,3 +1,8 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net https://*.line-scdn.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://*.line.me https://static.line-scdn.net https://*.line-scdn.net; frame-src 'self' https://*.line.me https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; base-uri 'self'; frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: geolocation=(), microphone=(), camera=(self), clipboard-read=(self), clipboard-write=(self)
+
 # 避免 LINE 內建瀏覽器與 CDN 卡住舊的 index.html / sw.js
 /
   Cache-Control: no-store

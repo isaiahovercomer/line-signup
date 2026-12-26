@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://api.line.me" crossorigin>
 <link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
 <link rel="preload" as="script" href="https://static.line-scdn.net/liff/edge/2/sdk.js">
+<link rel="preload" as="script" href="i18n.js">
 <script>
 /* LINE 程式庫在背景下載，不擋住畫面；下載好之前先用替身，liff.init() 會等它下載完再真的初始化 */
 (function () {
@@ -91,6 +92,7 @@
   button, input, textarea { font: inherit; color: inherit; }
   :focus-visible { outline: 3px solid var(--line); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  @media (pointer: coarse) { button { min-width: 44px; min-height: 44px; } }
 
   #app { max-width: 480px; margin: 0 auto; padding: 0 16px calc(120px + env(safe-area-inset-bottom)); }
 
@@ -186,11 +188,11 @@
   .wk-meet ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
   .wk-meet li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
   .wk-meet .t { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 13px; }
-  .wk-meet li > span:last-child { color: #5E7477; font-size: 13px; }
+  .wk-meet li > span:last-child { color: #465e61; font-size: 13px; }
   .wk-meet .who { display: inline-block; margin-top: 2px; font-size: 15px; }
   .wk-meet .nm { color: #1B2A2C; font-size: 15px; }
   .wk-meet .area { display: inline-block; background: #D6ECEE; color: #0F5560; font-weight: 700; font-size: 14px; border-radius: 6px; padding: 1px 8px; }
-  .wk-meet .lbl { color: #5E7477; font-size: 12px; }
+  .wk-meet .lbl { color: #465e61; font-size: 12px; }
   .wk-meet .gap { color: var(--stamp); font-weight: 700; }
   .wk-meet .hl { background: var(--gold-soft); border-radius: 8px; padding: 6px 8px; grid-template-columns: 1fr; }
   .ticket .desc.more { margin-top: 6px; color: var(--line); font-weight: 700; }
@@ -609,7 +611,7 @@ applyI18n();
 /* ======== 只需要改這兩行 ======== */
 const LIFF_ID = '2012412693-a7phfbWa';
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）或加 patch（修正），顯示在每一頁最下面
-const APP_VERSION = '1.70.2';
+const APP_VERSION = '1.70.3';
 const APP_DATE = '2026/12/25';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxJPtVlZ84kzeCKEDv_UnWth4H1t4LPI5BnPuQMWn6Fpah_OhQgVhRScq5P7IHLMq8RTw/exec';
 /* ================================ */
