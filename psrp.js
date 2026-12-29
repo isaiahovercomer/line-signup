@@ -223,7 +223,7 @@ const I18N = {
     removedKept: '已刪除這一班的回報。「{v}」在其他班還有 {n} 筆回報，所以場地名稱還留著。', removedVenue: '已刪除。「{v}」沒有其他回報了，場地名稱也一併從名單移除。',
     purgeAsk: '「{v}」還有 {n} 筆回報。再按一次，連同回報一起刪除。', purged: '已刪除「{v}」和它的 {n} 筆回報',
     doneTitle: '已寫進統計表', postedOk: '已在群組貼出回報進度。', postedDemo: '（預覽）實際使用時，會在群組貼出回報進度卡。',
-    postedNo: '這次不是從群組聊天室開啟，所以沒有自動貼出進度。', postedFail: '進度卡沒有貼出去：{error}',
+    postedNo: '這次不是從群組聊天室開啟，所以沒有自動貼出進度。', notPosted: '新數字還沒貼到群組，大家看到的還是舊的。請按下面的按鈕選群組發送。', postNewNumbers: '把新數字貼到群組', sharedOk: '已把新數字發送到你選的群組。', postedFail: '進度卡沒有貼出去：{error}',
     shareProgress: '把進度分享到群組', seeProgress: '看各區進度', another: '回報另一班', backChat: '回到聊天室', close: '關閉',
     progStat: '已回報 {k}／{n} 區', progTotal: '共 {total} 人', district: '照顧區', notYet: '尚未回報', venuesN: '{n} 場地',
     postProgress: '把進度貼到群組', refresh: '重新整理', updated: '已更新', shared: '已分享',
@@ -272,7 +272,7 @@ const I18N = {
     removedKept: 'Report for this class deleted. "{v}" still has {n} report(s) in other classes, so the venue name stays.', removedVenue: 'Deleted. "{v}" has no other reports, so the venue name was removed from the list too.',
     purgeAsk: '"{v}" still has {n} report(s). Tap again to delete the venue together with its reports.', purged: 'Deleted "{v}" and its {n} report(s)',
     doneTitle: 'Saved to the sheet', postedOk: 'Progress posted to the group.', postedDemo: '(Preview) In real use, a progress card is posted to the group.',
-    postedNo: 'Not opened from a group chat, so progress was not posted automatically.', postedFail: 'Could not post the progress card: {error}',
+    postedNo: 'Not opened from a group chat, so progress was not posted automatically.', notPosted: 'The new numbers have not been posted to the group yet, so everyone still sees the old ones. Choose a group below to send them.', postNewNumbers: 'Post the new numbers to a group', sharedOk: 'The new numbers were sent to the group you chose.', postedFail: 'Could not post the progress card: {error}',
     shareProgress: 'Share progress to a group', seeProgress: 'View progress', another: 'Report another class', backChat: 'Back to chat', close: 'Close',
     progStat: '{k} of {n} districts reported', progTotal: '{total} people', district: 'District', notYet: 'Not yet reported', venuesN: '{n} venue(s)',
     postProgress: 'Post progress to group', refresh: 'Refresh', updated: 'Updated', shared: 'Shared',
@@ -739,7 +739,7 @@ function buildProgressFlex(u, headline, mark) {
 }
 /** 在原本的聊天室貼出進度卡（要從群組點開才行） */
 async function postToChat(msg) {
-  if (DEMO) { window.__psrpLastCard = msg; return { ok: true, demo: true }; } // 預覽模式：留給測試檢查圖卡內容
+  if (DEMO) { window.__psrpLastCard = msg; return PARAMS.has('postfail') ? { ok: false, outside: true } : { ok: true, demo: true }; } // 預覽模式：留給測試檢查圖卡內容；postfail 模擬不是從群組打開
   await LIFF_READY;
   const ctx = liff.isInClient() ? liff.getContext() : null, type = ctx && ctx.type;
   if (!['group', 'room', 'utou'].includes(type)) return { ok: false, outside: true };
@@ -769,12 +769,15 @@ function closeSheet() { const root = $('sheet-root'), cb = root._onClose; root.i
 function showDone(u, post) {
   const s = sums(u, S.sel.d);
   const note = post.demo ? `<p class="note">${esc(t('postedDemo'))}</p>` : post.ok ? `<p class="note ok">${esc(t('postedOk'))}</p>`
-    : post.outside ? `<p class="note">${esc(t('postedNo'))}</p>` : `<p class="note bad">${esc(t('postedFail', { error: post.error }))}</p>`;
+    : post.shared ? `<p class="note ok">${esc(t('sharedOk'))}</p>`
+    : `<p class="note bad">${esc(t('notPosted'))}${post.outside ? '' : `<br><small>${esc(t('postedFail', { error: post.error }))}</small>`}</p>`;
+  const unposted = !post.ok && !post.shared && !post.demo; // 新數字還沒到群組：按鈕放最上面、用主要按鈕
   sheet(`<div class="seal" aria-hidden="true">✓</div><div class="center"><h3>${esc(t('doneTitle'))}</h3><div class="hint">${esc(S.sel.d)}・${esc(unitName(u))}</div></div>
+    ${unposted ? `${note}<button class="btn primary" style="margin-bottom:12px" data-act="sharedone">${esc(t('postNewNumbers'))}</button>` : ''}
     <div class="sumbox"><div class="k">${esc(t('sumTitle'))}（${esc(t('sumNote', { n: s.n }))}）</div><div class="pills">${u.fields.map(f => `<span>${esc(f)}<b>${s.x[f]}</b></span>`).join('')}</div></div>
     ${plainRule(u) ? `<p class="explain" style="margin:10px 0 0">${esc(S.sel.d)}：${explainHtml(u, s.x)}</p>` : ''}
-    ${note}
-    ${!post.ok || post.demo ? `<button class="btn soft" data-act="sharedone">${esc(t('shareProgress'))}</button>` : ''}
+    ${unposted ? '' : note}
+    ${post.demo ? `<button class="btn soft" data-act="sharedone">${esc(t('shareProgress'))}</button>` : ''}
     <div class="row2" style="margin-top:10px"><button class="btn" data-act="gotoprogress">${esc(t('seeProgress'))}</button><button class="btn" data-act="closesheet" data-force="1">${esc(t('another'))}</button></div>
     ${!DEMO && liff.isInClient() ? `<button class="btn primary" style="margin-top:10px" data-act="backchat">${esc(t('backChat'))}</button>` : ''}`);
 }
@@ -838,7 +841,12 @@ const ACT = {
       const afterTotal = totalOf(u, sums(u, S.sel.d).x);
       // 更新回報：標題寫「更新了」和這區的人數變化，一看就知道是新數字，不是重複回報
       S.lastHead = existed ? t('cardWhoUpd', { who: D.me.displayName, d: S.sel.d, v: S.sel.v, from: beforeTotal, to: afterTotal }) : t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v });
-      const post = await postToChat(buildProgressFlex(u, S.lastHead, S.sel.d));
+      const card = buildProgressFlex(u, S.lastHead, S.sel.d);
+      const post = await postToChat(card);
+      // 不是從群組圖卡打開（例如從「最近使用的服務」、個人聊天或外部瀏覽器）或貼不出去：直接跳出選群組，新數字才不會漏貼
+      if (!post.ok && !post.demo && typeof liff !== 'undefined' && liff.isInClient() && liff.isApiAvailable('shareTargetPicker')) {
+        try { post.shared = !!(await liff.shareTargetPicker([card], { isMultiple: true })); } catch (e) {}
+      }
       showDone(u, post);
     } catch (e) {
       if (e.message === 'UNIT_GONE') { toast(t('errUnitGone')); await refresh(true).catch(() => {}); }
@@ -867,7 +875,7 @@ const ACT = {
     if (r.ok) return toast(t('postedOk'));
     if (await shareToGroup(msg)) toast(t('shared'));
   },
-  async sharedone() { const u = unitByKey(S.unit); if (await shareToGroup(buildProgressFlex(u, S.lastHead || t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v }), S.sel.d))) toast(t('shared')); },
+  async sharedone() { const u = unitByKey(S.unit); if (await shareToGroup(buildProgressFlex(u, S.lastHead || t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v }), S.sel.d))) { toast(t('shared')); if (ROOT.querySelector('.sheet')) showDone(u, { shared: true }); } },
   gotoprogress() { closeSheet(); S.tab = 'progress'; S.open = S.sel.d; render(); window.scrollTo(0, 0); },
   backchat() { liff.closeWindow(); },
   closesheet(el, e) { if (el.dataset.force || e.target === el) closeSheet(); },
