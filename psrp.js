@@ -121,6 +121,7 @@ const CSS = `
   .pt tr.wait td { color: var(--ink-2); }
   .pt tr.wait td.w { color: var(--danger); font-size: 14px; }
   .pt tr.d { cursor: pointer; }
+  .pt tr.part td:first-child, .pt tr.part td small { color: var(--danger); } /* 這一區還有場地沒回報 */
   .pt tr.sub td { background: var(--bg); font-size: 14px; padding: 7px 4px; }
   .pt tr.sub td:first-child { font-weight: 500; padding-left: 12px; white-space: normal; }
   .pt tr.sub td:first-child i { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-2); }
@@ -235,7 +236,7 @@ const I18N = {
     cardReportBtn: '我要回報', cardProgressBtn: '看各區進度', cardToo: '我也要回報',
     cardAsk: '請各場地回報這一班的人數', cardAskTarget: '請回報這一班的人數', cardHow: '點下面的按鈕，填 {n} 個數字就完成，會自動加總寫進統計表。',
     cardAlt: '人數回報：{unit}', cardProgAlt: '{unit} 回報進度：{k}/{n} 區，共 {total} 人',
-    cardWho: '{who} 回報了 {d}・{v}', cardWhoUpd: '{who} 更新了 {d}・{v}：{d} {from} → {to} 人', venuesN: '{n} 個場地', cardWhoShare: '{who} 分享了回報進度', cardMissing: '尚未回報：{list}', cardAllDone: '各區都回報了 🎉',
+    cardWho: '{who} 回報了 {d}・{v}', cardWhoUpd: '{who} 更新了 {d}・{v}：{d} {from} → {to} 人', cardWhoUpdSame: '{who} 更新了 {d}・{v}（總人數沒變）', venuesN: '{n} 個場地', venuesOf: '{n}/{e} 個場地', lackOf: '{d}（缺 {list}）', cardWhoShare: '{who} 分享了回報進度', cardMissing: '尚未回報：{list}', cardAllDone: '各區都回報了 🎉',
     adminTab: '寫入的分頁', adminTabHint: '人數會寫進統計表的這個分頁。下一次訓練建好新分頁後，在這裡換過去。', saved: '已儲存',
     adminVenues: '場地名單', adminAllow: '允許填報人自己新增場地', add: '新增', renameAsk: '把「{v}」改成：', venueDel: '刪除',
     adminLog: '最近的異動', adminLinks: '試算表', openStats: '開啟統計表', openData: '開啟回報紀錄', logEmpty: '還沒有異動。',
@@ -284,7 +285,7 @@ const I18N = {
     cardReportBtn: 'Report', cardProgressBtn: 'View progress', cardToo: 'Report mine too',
     cardAsk: 'Venues, please report attendance for this class', cardAskTarget: 'Please report attendance for this class', cardHow: 'Tap the button and fill in {n} number(s). Totals go straight into the statistics sheet.',
     cardAlt: 'Attendance report: {unit}', cardProgAlt: '{unit} progress: {k}/{n} districts, {total} people',
-    cardWho: '{who} reported {d} · {v}', cardWhoUpd: '{who} updated {d} · {v}: {d} {from} → {to}', venuesN: '{n} venues', cardWhoShare: '{who} shared the progress', cardMissing: 'Not yet reported: {list}', cardAllDone: 'All districts reported 🎉',
+    cardWho: '{who} reported {d} · {v}', cardWhoUpd: '{who} updated {d} · {v}: {d} {from} → {to}', cardWhoUpdSame: '{who} updated {d} · {v} (total unchanged)', venuesN: '{n} venues', venuesOf: '{n}/{e} venues', lackOf: '{d} (missing {list})', cardWhoShare: '{who} shared the progress', cardMissing: 'Not yet reported: {list}', cardAllDone: 'All districts reported 🎉',
     adminTab: 'Sheet tab to write to', adminTabHint: 'Numbers are written to this tab of the statistics sheet. Switch here when the next training\u2019s tab is ready.', saved: 'Saved',
     adminVenues: 'Venue list', adminAllow: 'Let reporters add venues themselves', add: 'Add', renameAsk: 'Rename "{v}" to:', venueDel: 'Delete',
     adminLog: 'Recent changes', adminLinks: 'Spreadsheets', openStats: 'Open statistics sheet', openData: 'Open report records', logEmpty: 'No changes yet.',
@@ -360,12 +361,31 @@ function sums(u, d) {
   u.fields.forEach(f => { x[f] = list.reduce((s, r) => s + num(r.x[f]), 0); });
   return { n: list.length, x, total: totalOf(u, x), list };
 }
-function unitStat(u) {
-  const per = D.districts.map(d => ({ d, ...sums(u, d) }));
-  const done = per.filter(p => p.n);
-  const x = {}; u.fields.forEach(f => { x[f] = per.reduce((s, p) => s + p.x[f], 0); });
-  return { per, k: done.length, n: D.districts.length, x, total: per.reduce((s, p) => s + p.total, 0), missing: per.filter(p => !p.n).map(p => p.d) };
+/** 班別：「夜間班（12/29）」→「夜間班」。日間班、夜間班、週末班的場地可能不同，各自比對 */
+const classKind = u => String(u.cls || u.lesson || '').replace(/[（(].*$/, '').trim();
+/** 這一區這一班「應該回報」的場地：之前同班別回報過的場地（管理員從場地名單刪掉的不算）。
+    每種班別的第一堂沒有可比的，就是空的（有回報就算完成） */
+function expectedVenues(u, d) {
+  const i = D.units.indexOf(u), kind = classKind(u);
+  const earlier = new Set(D.units.slice(0, Math.max(0, i)).filter(x => classKind(x) === kind).map(x => x.key));
+  const listed = D.venues[d] || [];
+  const seen = [...new Set(D.reports.filter(r => r.d === d && earlier.has(r.u)).map(r => r.v))];
+  return listed.length ? seen.filter(v => listed.includes(v)) : seen;
 }
+function unitStat(u) {
+  const per = D.districts.map(d => {
+    const p = { d, ...sums(u, d) }, have = new Set(p.list.map(r => r.v)), exp = expectedVenues(u, d);
+    p.lack = exp.filter(v => !have.has(v));          // 之前有、這次還沒回報的場地
+    p.e = new Set(exp.concat([...have])).size;       // 這一區總共幾個場地
+    p.done = p.n > 0 && !p.lack.length;               // 這一區所有場地都回報了才算完成
+    return p;
+  });
+  const x = {}; u.fields.forEach(f => { x[f] = per.reduce((s, p) => s + p.x[f], 0); });
+  return { per, k: per.filter(p => p.done).length, n: D.districts.length, x, total: per.reduce((s, p) => s + p.total, 0),
+    missing: per.filter(p => !p.done).map(p => p.n ? t('lackOf', { d: p.d, list: p.lack.join('、') }) : p.d) };
+}
+/** 場地數的小字：「2 個場地」，還有場地沒回報時「1/2 個場地」 */
+const venueTag = p => p.lack.length ? t('venuesOf', { n: p.n, e: p.e }) : p.n > 1 ? t('venuesN', { n: p.n }) : '';
 const myReport = u => D.reports.find(r => r.u === u.key && r.d === S.sel.d && r.v === S.sel.v);
 const draftKey = u => [u.key, S.sel.d, S.sel.v].join('\u0001');
 function draftOf(u) {
@@ -409,6 +429,8 @@ const demoDb = () => DEMO_DB_ || (DEMO_DB_ = (() => {
     rep(0, '南一', '甲會所', 18, 4, 2, '簡晨光', true), rep(0, '南一', '乙會所', 12, 2, 2, '王弟兄'), rep(0, '南二', '丙會所', 21, 5, 0, '李姊妹'),
     rep(0, '北一', '丁會所', 30, 8, 3, '陳弟兄'), rep(0, '北一', '戊會所', 14, 1, 1, '林姊妹'), rep(0, '西二', '己會所', 25, 3, 4, '張弟兄'), rep(0, '中二', '庚會所', 33, 6, 5, '黃姊妹'),
     rep(1, '南一', '乙會所', 9, 0, 0, '王弟兄'), rep(1, '北一', '丁會所', 16, 2, 0, '陳弟兄'),
+    // 第二篇夜間班（同班別的第二堂）：南一只來了甲會所（應該 1/2 個場地、還沒完成），北一兩個場地都到了
+    rep(2, '南一', '甲會所', 15, 3, 1, '簡晨光', true), rep(2, '北一', '丁會所', 22, 5, 1, '陳弟兄'), rep(2, '北一', '戊會所', 10, 1, 0, '林姊妹'),
   ];
   return { me: { displayName: '簡晨光', isAdmin: true, noAdmin: false }, tab: '2026十二月訓練禱研背講', title: '2026十二月半年度訓練禱研背講參加情形', units: U, districts, venues, reports, allowNewVenue: true,
     log: [{ at: at + 60e3, act: '修改', unit: U[0].key, d: '南一', v: '甲會所', before: { '社區': 16, '青職': 4, '兒童家長': 2 }, after: { '社區': 18, '青職': 4, '兒童家長': 2 }, by: '簡晨光' },
@@ -622,8 +644,9 @@ function progressPanel() {
   const rows = s.per.map(p => {
     if (!p.n) return `<tr class="wait"><td>${esc(p.d)}</td><td class="w" colspan="${u.fields.length + 1}">${esc(t('notYet'))}</td></tr>`;
     const open = S.open === p.d;
-    return `<tr class="d" data-act="open" data-k="${esc(p.d)}" aria-expanded="${open}"><td>${esc(p.d)}<small>${esc(t('venuesN', { n: p.n }))} ${open ? '▴' : '▾'}</small></td>${cells(p.x, p.total, 't')}</tr>`
-      + (open ? p.list.map(r => `<tr class="sub"><td>${esc(r.v)}<i>${esc(r.by)}${r.at ? ' · ' + esc(fmtTime(r.at)) : ''}</i></td>${cells(r.x, totalOf(u, r.x), '')}</tr>`).join('') : '');
+    return `<tr class="d${p.lack.length ? ' part' : ''}" data-act="open" data-k="${esc(p.d)}" aria-expanded="${open}"><td>${esc(p.d)}<small>${esc(venueTag(p) || t('venuesN', { n: p.n }))} ${open ? '▴' : '▾'}</small></td>${cells(p.x, p.total, 't')}</tr>`
+      + (open ? p.list.map(r => `<tr class="sub"><td>${esc(r.v)}<i>${esc(r.by)}${r.at ? ' · ' + esc(fmtTime(r.at)) : ''}</i></td>${cells(r.x, totalOf(u, r.x), '')}</tr>`).join('')
+        + p.lack.map(v => `<tr class="sub wait"><td>${esc(v)}</td><td class="w" colspan="${u.fields.length + 1}">${esc(t('notYet'))}</td></tr>`).join('') : '');
   }).join('');
   const today = ymd(nowDate());
   const short = u2 => { const m = /(\d{1,2})[\/月](\d{1,2})/.exec(u2.cls) || /(\d{1,2})[\/月](\d{1,2})/.exec(u2.lesson); return (m ? m[1] + '/' + m[2] : '') + '<br>' + esc((u2.cls.replace(/[（(].*$/, '') || u2.lesson).slice(0, 2)); };
@@ -721,7 +744,7 @@ function buildProgressFlex(u, headline, mark) {
   const head = { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: t('district'), flex: 3, size: hs, color: C.muted }]
     .concat(mf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })), [cell(totalLabel(u), { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })], sf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' }))) };
   const rows = s.per.map(p => p.n
-    ? Object.assign(line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: C.ink }, ...(p.n > 1 ? [{ type: 'span', text: ' ' + t('venuesN', { n: p.n }), size: 'xxs', color: C.muted }] : [])] },
+    ? Object.assign(line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: p.lack.length ? C.danger : C.ink }, ...(venueTag(p) ? [{ type: 'span', text: ' ' + venueTag(p), size: 'xxs', color: p.lack.length ? C.danger : C.muted }] : [])] },
         p.x, p.total, { v: { size: 'md' }, t: { size: 'md', weight: 'bold' }, s: { size: 'md', color: C.muted } }),
         p.d === mark ? { backgroundColor: '#FFF3D6', cornerRadius: '6px' } : {})
     : { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t('notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: C.danger }] });
@@ -841,7 +864,7 @@ const ACT = {
       render();
       const afterTotal = totalOf(u, sums(u, S.sel.d).x);
       // 更新回報：標題寫「更新了」和這區的人數變化，一看就知道是新數字，不是重複回報
-      S.lastHead = existed ? t('cardWhoUpd', { who: D.me.displayName, d: S.sel.d, v: S.sel.v, from: beforeTotal, to: afterTotal }) : t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v });
+      S.lastHead = existed ? t(beforeTotal === afterTotal ? 'cardWhoUpdSame' : 'cardWhoUpd', { who: D.me.displayName, d: S.sel.d, v: S.sel.v, from: beforeTotal, to: afterTotal }) : t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v });
       const card = buildProgressFlex(u, S.lastHead, S.sel.d);
       const post = await postToChat(card);
       // 不是從群組圖卡打開（例如從「最近使用的服務」、個人聊天或外部瀏覽器）或貼不出去：直接跳出選群組，新數字才不會漏貼
