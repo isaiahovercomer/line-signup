@@ -715,15 +715,16 @@ function buildProgressFlex(u, headline, mark) {
   const s = unitStat(u), mf = mainFields(u), sf = subFields(u), n = u.fields.length;
   const cell = (text, o) => Object.assign({ type: 'text', text: String(text), flex: 2, size: 'sm', align: 'end', color: C.ink }, o || {});
   const hs = u.fields.some(f => f.length >= 4) || n > 3 ? 'xxs' : 'xs'; // 欄位名稱長或欄位多時，標題字再小一級
-  const line = (first, x, total, o) => ({ type: 'box', layout: 'horizontal', contents: [first]
+  const PAD = { paddingStart: '4px', paddingEnd: '4px' }; // 每一列同樣內距：加了底色的那一列數字才不會往內偏
+  const line = (first, x, total, o) => ({ type: 'box', layout: 'horizontal', ...PAD, contents: [first]
     .concat(mf.map(f => cell(num(x[f]), o.v)), [cell(total, o.t)], sf.map(f => cell(num(x[f]), o.s))) });
-  const head = { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: t('district'), flex: 3, size: hs, color: C.muted }]
+  const head = { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: t('district'), flex: 3, size: hs, color: C.muted }]
     .concat(mf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })), [cell(totalLabel(u), { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })], sf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' }))) };
   const rows = s.per.map(p => p.n
     ? Object.assign(line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: C.ink }, ...(p.n > 1 ? [{ type: 'span', text: ' ' + t('venuesN', { n: p.n }), size: 'xxs', color: C.muted }] : [])] },
         p.x, p.total, { v: { size: 'md' }, t: { size: 'md', weight: 'bold' }, s: { size: 'md', color: C.muted } }),
-        p.d === mark ? { backgroundColor: '#FFF3D6', cornerRadius: '6px', paddingStart: '4px', paddingEnd: '4px' } : {})
-    : { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t('notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: C.danger }] });
+        p.d === mark ? { backgroundColor: '#FFF3D6', cornerRadius: '6px' } : {})
+    : { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t('notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: C.danger }] });
   const foot = line({ type: 'text', text: t('total'), flex: 3, size: 'md', weight: 'bold', color: C.ink }, s.x, s.total,
     { v: { size: 'md', weight: 'bold' }, t: { size: 'md', weight: 'bold', color: C.primary }, s: { size: 'md', color: C.muted } });
   const statLine = t('progStat', { k: s.k, n: s.n }) + ' · ' + t('progTotal', { total: s.total });
