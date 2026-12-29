@@ -60,6 +60,12 @@ async def main():
             check(await pg.locator('.sheet').count() == 0 and '不能比總人數' in await pg.inner_text('#psrp #toast'), '兒童家長比總人數多 → 擋下不送出')
             await pg.fill('#n2', '1'); await pg.click('#submit'); await pg.wait_for_selector('.sheet'); await pg.wait_for_timeout(200)
             await pg.screenshot(path=f'{OUT}/05-done.png')
+            card = await pg.evaluate("() => window.__psrpLastCard")
+            hl = card['contents']['header']['contents'][0]['text']
+            check('更新了 南一' in hl and '36 → 39' in hl, f'更新回報的圖卡寫「更新了」和人數變化：{hl}')
+            marked = [r for r in card['contents']['body']['contents'] if r.get('backgroundColor')]
+            check(len(marked) == 1 and '南一' in json.dumps(marked[0], ensure_ascii=False), '圖卡上這次更新的照顧區加底色')
+            check('2 個場地' in json.dumps(card, ensure_ascii=False) and '×' not in json.dumps(card, ensure_ascii=False), '多個場地寫「2 個場地」，不再是容易誤會的 ×2')
             pills = await pg.inner_text('.sheet .pills')
             check('32' in pills and '7' in pills and '3' in pills, f'送出後同區兩個場地加總：社區 32、青職 7、兒童家長 3 → {pills!r}')
             dx = (await pg.inner_text('.sheet .explain')).replace(' ', '')

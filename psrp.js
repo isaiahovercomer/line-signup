@@ -235,7 +235,7 @@ const I18N = {
     cardReportBtn: '我要回報', cardProgressBtn: '看各區進度', cardToo: '我也要回報',
     cardAsk: '請各場地回報這一班的人數', cardAskTarget: '請回報這一班的人數', cardHow: '點下面的按鈕，填 {n} 個數字就完成，會自動加總寫進統計表。',
     cardAlt: '人數回報：{unit}', cardProgAlt: '{unit} 回報進度：{k}/{n} 區，共 {total} 人',
-    cardWho: '{who} 回報了 {d}・{v}', cardWhoShare: '{who} 分享了回報進度', cardMissing: '尚未回報：{list}', cardAllDone: '各區都回報了 🎉',
+    cardWho: '{who} 回報了 {d}・{v}', cardWhoUpd: '{who} 更新了 {d}・{v}：{d} {from} → {to} 人', venuesN: '{n} 個場地', cardWhoShare: '{who} 分享了回報進度', cardMissing: '尚未回報：{list}', cardAllDone: '各區都回報了 🎉',
     adminTab: '寫入的分頁', adminTabHint: '人數會寫進統計表的這個分頁。下一次訓練建好新分頁後，在這裡換過去。', saved: '已儲存',
     adminVenues: '場地名單', adminAllow: '允許填報人自己新增場地', add: '新增', renameAsk: '把「{v}」改成：', venueDel: '刪除',
     adminLog: '最近的異動', adminLinks: '試算表', openStats: '開啟統計表', openData: '開啟回報紀錄', logEmpty: '還沒有異動。',
@@ -284,7 +284,7 @@ const I18N = {
     cardReportBtn: 'Report', cardProgressBtn: 'View progress', cardToo: 'Report mine too',
     cardAsk: 'Venues, please report attendance for this class', cardAskTarget: 'Please report attendance for this class', cardHow: 'Tap the button and fill in {n} number(s). Totals go straight into the statistics sheet.',
     cardAlt: 'Attendance report: {unit}', cardProgAlt: '{unit} progress: {k}/{n} districts, {total} people',
-    cardWho: '{who} reported {d} · {v}', cardWhoShare: '{who} shared the progress', cardMissing: 'Not yet reported: {list}', cardAllDone: 'All districts reported 🎉',
+    cardWho: '{who} reported {d} · {v}', cardWhoUpd: '{who} updated {d} · {v}: {d} {from} → {to}', venuesN: '{n} venues', cardWhoShare: '{who} shared the progress', cardMissing: 'Not yet reported: {list}', cardAllDone: 'All districts reported 🎉',
     adminTab: 'Sheet tab to write to', adminTabHint: 'Numbers are written to this tab of the statistics sheet. Switch here when the next training\u2019s tab is ready.', saved: 'Saved',
     adminVenues: 'Venue list', adminAllow: 'Let reporters add venues themselves', add: 'Add', renameAsk: 'Rename "{v}" to:', venueDel: 'Delete',
     adminLog: 'Recent changes', adminLinks: 'Spreadsheets', openStats: 'Open statistics sheet', openData: 'Open report records', logEmpty: 'No changes yet.',
@@ -710,7 +710,8 @@ function buildInviteFlex(u, target) {
       { type: 'button', style: 'link', height: 'sm', action: { type: 'uri', label: t('cardProgressBtn'), uri: liffLink({ u: u.key, p: 1 }) } }] } } };
 }
 /** 進度卡：各區這一班已回報的人數（同區各場地加總），還沒回報的區標紅。欄位順序：算進總人數的 → 總人數 → 其中的（兒童家長） */
-function buildProgressFlex(u, headline) {
+/** mark：這次回報或更新的照顧區，那一列會加底色標出來 */
+function buildProgressFlex(u, headline, mark) {
   const s = unitStat(u), mf = mainFields(u), sf = subFields(u), n = u.fields.length;
   const cell = (text, o) => Object.assign({ type: 'text', text: String(text), flex: 2, size: 'sm', align: 'end', color: C.ink }, o || {});
   const hs = u.fields.some(f => f.length >= 4) || n > 3 ? 'xxs' : 'xs'; // 欄位名稱長或欄位多時，標題字再小一級
@@ -719,8 +720,9 @@ function buildProgressFlex(u, headline) {
   const head = { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: t('district'), flex: 3, size: hs, color: C.muted }]
     .concat(mf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })), [cell(totalLabel(u), { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' })], sf.map(f => cell(f, { size: hs, color: C.muted, adjustMode: 'shrink-to-fit' }))) };
   const rows = s.per.map(p => p.n
-    ? line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: C.ink }, ...(p.n > 1 ? [{ type: 'span', text: ' ×' + p.n, size: 'xxs', color: C.muted }] : [])] },
-        p.x, p.total, { v: { size: 'md' }, t: { size: 'md', weight: 'bold' }, s: { size: 'md', color: C.muted } })
+    ? Object.assign(line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: C.ink }, ...(p.n > 1 ? [{ type: 'span', text: ' ' + t('venuesN', { n: p.n }), size: 'xxs', color: C.muted }] : [])] },
+        p.x, p.total, { v: { size: 'md' }, t: { size: 'md', weight: 'bold' }, s: { size: 'md', color: C.muted } }),
+        p.d === mark ? { backgroundColor: '#FFF3D6', cornerRadius: '6px', paddingStart: '4px', paddingEnd: '4px' } : {})
     : { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t('notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: C.danger }] });
   const foot = line({ type: 'text', text: t('total'), flex: 3, size: 'md', weight: 'bold', color: C.ink }, s.x, s.total,
     { v: { size: 'md', weight: 'bold' }, t: { size: 'md', weight: 'bold', color: C.primary }, s: { size: 'md', color: C.muted } });
@@ -737,7 +739,7 @@ function buildProgressFlex(u, headline) {
 }
 /** 在原本的聊天室貼出進度卡（要從群組點開才行） */
 async function postToChat(msg) {
-  if (DEMO) return { ok: true, demo: true };
+  if (DEMO) { window.__psrpLastCard = msg; return { ok: true, demo: true }; } // 預覽模式：留給測試檢查圖卡內容
   await LIFF_READY;
   const ctx = liff.isInClient() ? liff.getContext() : null, type = ctx && ctx.type;
   if (!['group', 'room', 'utou'].includes(type)) return { ok: false, outside: true };
@@ -826,13 +828,17 @@ const ACT = {
     const u = unitByKey(S.unit), x = draftOf(u), values = {};
     u.fields.forEach(f => { values[f] = cleanCount(x[f]); });
     const existed = !!myReport(u), z = totalOf(u, values), over = subFields(u).find(f => values[f] > z);
+    const beforeTotal = totalOf(u, sums(u, S.sel.d).x); // 這區更新前的總人數
     if (over) { toast(t('subTooMany', { f: over, z })); return; } // 兒童家長是總人數裡面的人數，不會比總人數多
     S.busy = true; el.disabled = true; el.textContent = t('sending');
     try {
       absorb(await api('report', { unit: u.key, district: S.sel.d, venue: S.sel.v, values }));
       store.set(SEL_KEY, S.sel); S.newVenue = ''; delete S.draft[draftKey(u)];
       render();
-      const post = await postToChat(buildProgressFlex(u, t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v })));
+      const afterTotal = totalOf(u, sums(u, S.sel.d).x);
+      // 更新回報：標題寫「更新了」和這區的人數變化，一看就知道是新數字，不是重複回報
+      S.lastHead = existed ? t('cardWhoUpd', { who: D.me.displayName, d: S.sel.d, v: S.sel.v, from: beforeTotal, to: afterTotal }) : t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v });
+      const post = await postToChat(buildProgressFlex(u, S.lastHead, S.sel.d));
       showDone(u, post);
     } catch (e) {
       if (e.message === 'UNIT_GONE') { toast(t('errUnitGone')); await refresh(true).catch(() => {}); }
@@ -861,7 +867,7 @@ const ACT = {
     if (r.ok) return toast(t('postedOk'));
     if (await shareToGroup(msg)) toast(t('shared'));
   },
-  async sharedone() { const u = unitByKey(S.unit); if (await shareToGroup(buildProgressFlex(u, t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v })))) toast(t('shared')); },
+  async sharedone() { const u = unitByKey(S.unit); if (await shareToGroup(buildProgressFlex(u, S.lastHead || t('cardWho', { who: D.me.displayName, d: S.sel.d, v: S.sel.v }), S.sel.d))) toast(t('shared')); },
   gotoprogress() { closeSheet(); S.tab = 'progress'; S.open = S.sel.d; render(); window.scrollTo(0, 0); },
   backchat() { liff.closeWindow(); },
   closesheet(el, e) { if (el.dataset.force || e.target === el) closeSheet(); },
