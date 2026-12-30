@@ -1376,7 +1376,8 @@ const PSRP = (function () {
     '訓練場地': ['照顧區', '場地', '新增者', '新增時間', '來源'], // 來源：「回報」＝填報人回報時自動加的；「管理」＝管理員在管理頁加的
     '訓練設定': ['項目', '值'],
   };
-  const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地' };
+  const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地', BASES: '基數' };
+  const MAX_BASE = 99999;
   const MAX_COUNT = 9999, MAX_VENUE = 20;
 
   /** 建立工作表並補齊標題列；由平台的 setup() 呼叫，重複執行也安全 */
@@ -1728,7 +1729,24 @@ const PSRP = (function () {
       venues: venuesMap(),
       reports: reportsOf(tab, user),
       allowNewVenue: allowNewVenue(),
+      bases: basesOf(tab),
     };
+  }
+
+  /* ---------- 基數（算佔基數比） ----------
+     存在「訓練設定」：「基數｜分頁名」是這一期的，「基數」是最近一次填的。新的一期還沒填時沿用最近一次。
+     格式：{ 照顧區: { t: 基數, y: 青職基數 } } */
+  function basesOf(tab) {
+    const o = settings();
+    return parseJson(o[SET.BASES + '｜' + tab] || o[SET.BASES] || '{}', {});
+  }
+  function setBases(user, input) {
+    const tab = currentTab(), districts = parseLayout(statsSheet(tab)).districts, out = {};
+    const n = v => { const x = Math.floor(Number(halfWidth(v))); return isFinite(x) && x > 0 ? Math.min(x, MAX_BASE) : 0; };
+    districts.forEach(d => { const b = (input || {})[d] || {}; const v = { t: n(b.t), y: n(b.y) }; if (v.t || v.y) out[d] = v; });
+    const json = JSON.stringify(out);
+    withLock(() => { setSetting(SET.BASES + '｜' + tab, json); setSetting(SET.BASES, json); });
+    return out;
   }
 
   /* ---------- 我的資料 ---------- */
@@ -1813,6 +1831,7 @@ const PSRP = (function () {
       case 'adminInfo': admin(); return adminInfo();
       case 'setStats':  admin(); return withLock(() => setStats(user, req.url));
       case 'setTab':    admin(); return setTab(user, req.tab);
+      case 'setBases':  admin(); return { bases: setBases(user, req.bases) };
       case 'setAllowNewVenue': admin(); setSetting(SET.NEW_VENUE, req.allow ? 'TRUE' : 'FALSE'); return { allowNewVenue: !!req.allow };
       case 'venueAdd':    admin(); return { venues: venueAdd(user, req.district, req.venue) };
       case 'venueRename': admin(); return venueRename(user, req.district, req.venue, req.to);

@@ -7,7 +7,8 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/psrp-shots'
 os.makedirs(OUT, exist_ok=True)
 PORT = 8765
 BASE = f'http://127.0.0.1:{PORT}/index.html'
-Q = '?demo&psrp&notour&fast'
+Q0 = '?demo&psrp&notour&fast'
+Q = Q0 + '&today=2026-12-24'  # 固定在 12/24，測試結果才不會隨今天日期改變；要測別的日期用 Q0
 fails = []
 def check(cond, msg):
     print(('  ✓ ' if cond else '  ✗ ') + msg)
@@ -60,6 +61,21 @@ async def main():
             check(await pg.locator('.sheet').count() == 0 and '不能比總人數' in await pg.inner_text('#psrp #toast'), '兒童家長比總人數多 → 擋下不送出')
             await pg.fill('#n2', '1'); await pg.click('#submit'); await pg.wait_for_selector('.sheet'); await pg.wait_for_timeout(200)
             await pg.screenshot(path=f'{OUT}/05-done.png')
+            print('2c. 比例頁：同一篇夜間＋日間、佔基數比、存成圖片')
+            pr = await page_for(Q + '&tab=ratio', '08-ratio')
+            row1 = (await pr.inner_text('.rt tbody tr')).split('\t')
+            check(row1[0].strip() == '南一' and row1[1] == '311' and row1[-2] == '14.47%' and row1[-1] == '35.29%', f'南一：(36+9)÷311＝14.47%、青職 6÷17＝35.29% → {row1}')
+            check('2960' in await pr.inner_text('.rt tr.sub') and '362' in await pr.inner_text('.rt tr.sub'), '小計：基數 2960、青職基數 362')
+            await pr.click('[data-act="ratioimg"]'); await pr.wait_for_selector('.sheet img')
+            check(await pr.evaluate("() => document.querySelector('#psrp').shadowRoot.querySelector('.sheet img').naturalWidth > 1000"), '存成圖片：產生清楚的大圖')
+            pa = await page_for(Q + '&tab=admin', wait='#psrp .bt')
+            await pa.fill('[data-base="南一"][data-bk="t"]', '300'); await pa.click('[data-act="savebases"]'); await pa.wait_for_timeout(200)
+            await pa.click('[data-act="tab"][data-k="ratio"]'); await pa.wait_for_timeout(200)
+            check((await pa.inner_text('.rt tbody tr')).split('\t')[-2] == '15.00%', '管理頁改南一基數為 300 → 比例變 15.00%')
+            pn = await page_for(Q + '&tab=ratio&pv=nobase')
+            check(await pn.locator('.note.bad').count() == 1, '還沒填基數時提醒到管理頁填寫')
+            check(not pr._errs and not pa._errs, '比例頁沒有錯誤')
+            await pr.context.close(); await pa.context.close(); await pn.context.close()
             print('2b. 同班別第二堂：要所有場地都回報才算完成')
             pg2 = await page_for('?demo&notour&fast&tab=progress&psrp=' + __import__('urllib.parse').parse.quote('第二篇｜夜間班（12/30）'))
             check('1／10' in await pg2.inner_text('.stat .big'), '第二篇夜間班：南一只到 1/2 個場地不算完成，只有北一完成 → 1／10')
@@ -114,12 +130,12 @@ async def main():
 
             print('4. 日期判斷與圖卡連結')
             for q, want in [('today=2026-12-30&hour=9', '日間班（12/30）'), ('today=2026-12-30&hour=20', '夜間班（12/30）'), ('today=2027-01-02&hour=10', '週末班（1/2）'), ('today=2027-01-09&hour=10', '日間班（1/8）')]:
-                pg = await page_for(f'{Q}&{q}')
+                pg = await page_for(f'{Q0}&{q}')
                 got = await pg.inner_text('.chip[aria-pressed="true"] .l2')
                 check(got == want, f'{q} → {got}')
             pg = await page_for('?demo&notour&fast&today=2026-12-30&hour=20&psrp=' + '第七、八篇｜週末班（1/3）')
             check(await pg.inner_text('.chip[aria-pressed="true"] .l2') == '週末班（1/3）', '連結指定的班優先')
-            pg = await page_for(Q + '&today=2026-12-30&hour=20', '07-today')
+            pg = await page_for(Q0 + '&today=2026-12-30&hour=20', '07-today')
             check(await pg.locator('.chip.today').count() == 2, '12/30 有兩班標「今天」')
             pg = await page_for('?demo&notour&fast&pv=x&d=西二&v=己會所&psrp=' + '第一篇｜夜間班（12/29）')
             w = await pg.inner_text('.where .val')

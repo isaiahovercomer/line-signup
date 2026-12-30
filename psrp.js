@@ -121,6 +121,19 @@ const CSS = `
   .pt tr.wait td { color: var(--ink-2); }
   .pt tr.wait td.w { color: var(--danger); font-size: 14px; }
   .pt tr.d { cursor: pointer; }
+  /* 比例表：欄位多，可以左右滑；第一欄固定 */
+  .rt-wrap { overflow-x: auto; margin: 10px -4px 0; -webkit-overflow-scrolling: touch; }
+  .rt { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+  .rt th, .rt td { border: 1px solid var(--rule); padding: 7px 8px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .rt thead th { background: var(--bg-2); text-align: center; font-weight: 700; }
+  .rt tbody th { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; }
+  .rt .y { background: #F2F4F2; }
+  .rt td.p { font-weight: 700; }
+  .rt tr.sub th, .rt tr.sub td, .rt tr.grand th, .rt tr.grand td { background: var(--bg-2); font-weight: 700; }
+  .rt tr.grand td { text-align: center; color: var(--ok, #2F7A4F); font-size: 16px; }
+  .bt { width: 100%; border-collapse: collapse; }
+  .bt th, .bt td { padding: 4px; text-align: left; }
+  .bt td input { height: 44px; width: 100%; text-align: right; }
   .pt tr.part td:first-child, .pt tr.part td small { color: var(--danger); } /* 這一區還有場地沒回報 */
   .pt tr.sub td { background: var(--bg); font-size: 14px; padding: 7px 4px; }
   .pt tr.sub td:first-child { font-weight: 500; padding-left: 12px; white-space: normal; }
@@ -203,7 +216,11 @@ const param = k => PARAMS.get(k === 'u' ? 'psrp' : k);
 /* ================= 介面文字（表格裡的篇、班、欄位、區名照統計表原樣顯示，不翻譯） ================= */
 const I18N = {
   zh: {
-    appTitle: '訓練人數回報', tabReport: '回報', tabProgress: '進度', tabSend: '發圖卡', tabAdmin: '管理',
+    appTitle: '訓練人數回報', tabReport: '回報', tabProgress: '進度', tabRatio: '比例', tabSend: '發圖卡', tabAdmin: '管理',
+    whichLesson: '哪一篇', base: '基數', ybase: '青職基數', ratioCol: '佔基數比', ratioTotal: '總數', subtotal: '小計', grand: '合計',
+    ratioHint: '夜間班、日間班合計', ratioRule: '佔基數比：總數＝該篇各班總人數（社區＋青職）÷ 基數；青職＝青職人數 ÷ 青職基數。', saveImage: '存成圖片',
+    imgHint: '長按圖片可以儲存或轉傳到 LINE。', download: '下載圖片', noBases: '還沒有填基數，請管理員在「管理」頁填寫。', noBasesAdmin: '還沒有填基數，請到「管理」頁的「基數」填寫。',
+    adminBases: '基數', adminBasesHint: '各照顧區的基數和青職基數，用來算「比例」頁的佔基數比。新的一期沿用上一期，有變動再改。', saveBases: '儲存基數',
     demoNote: '預覽模式：目前使用範例資料，不會寫進試算表。',
     explain: '總共有{x}位青職，{y}位社區（含大專），總人數為{z} ＝ {a} + {b}人。', explainSub: '其中有{p}位{f}。',
     explainRule: '總共有 X 位青職，Y 位社區（含大專），總人數為 Z ＝ X + Y 人。其中有 P 位兒童家長。',
@@ -252,7 +269,11 @@ const I18N = {
     tour4t: '發圖卡給大家', tour4: '到「發圖卡」選一班，把回報圖卡發到 LINE 群組；「進度」可以看哪幾區還沒回報。',
   },
   en: {
-    appTitle: 'Training Attendance', tabReport: 'Report', tabProgress: 'Progress', tabSend: 'Send card', tabAdmin: 'Admin',
+    appTitle: 'Training Attendance', tabReport: 'Report', tabProgress: 'Progress', tabRatio: 'Ratios', tabSend: 'Send card', tabAdmin: 'Admin',
+    whichLesson: 'Which lesson', base: 'Base', ybase: 'Young-pro base', ratioCol: 'Share of base', ratioTotal: 'Total', subtotal: 'Subtotal', grand: 'Grand total',
+    ratioHint: 'evening + day classes', ratioRule: 'Share of base: Total = all classes’ attendance for this lesson (community + young professionals) ÷ base; young pros = young professionals ÷ young-pro base.', saveImage: 'Save as image',
+    imgHint: 'Long-press the image to save it or forward it to LINE.', download: 'Download image', noBases: 'Base numbers have not been entered yet. Ask an admin to fill them in on the Admin tab.', noBasesAdmin: 'Base numbers have not been entered yet. Fill them in under "Base" on the Admin tab.',
+    adminBases: 'Base numbers', adminBasesHint: 'Each district’s base and young-pro base, used for the share-of-base figures on the Ratios tab. A new period reuses the previous numbers until you change them.', saveBases: 'Save base numbers',
     demoNote: 'Preview mode: sample data only. Nothing is written to the sheet.',
     explain: 'In total {x} 青職 and {y} 社區 (including college students): {z} = {a} + {b} people. ', explainSub: 'Of these, {p} are {f}. ',
     explainRule: 'In total X 青職 and Y 社區 (including college students): Z = X + Y people. Of these, P are 兒童家長.',
@@ -423,6 +444,8 @@ const demoDb = () => DEMO_DB_ || (DEMO_DB_ = (() => {
     .map(a => ({ key: a[0] + '｜' + a[1], lesson: a[0], cls: a[1], date: a[2], fields: F }));
   const districts = ['南一', '南二', '南三', '北一', '北二', '西一', '西二', '中一', '中二', '中三'];
   const venues = { '南一': ['甲會所', '乙會所'], '南二': ['丙會所'], '北一': ['丁會所', '戊會所'], '西二': ['己會所'], '中二': ['庚會所'] };
+  const BASE = [[311, 17], [287, 33], [364, 38], [323, 50], [284, 30], [292, 48], [274, 34], [206, 19], [355, 49], [264, 44]];
+  const bases = PARAMS.get('pv') === 'nobase' ? {} : Object.fromEntries(districts.map((d, i) => [d, { t: BASE[i][0], y: BASE[i][1] }]));
   const at = new Date(2026, 11, 29, 21, 5).getTime();
   const rep = (u, d, v, a, b, c, by, mine) => ({ u: U[u].key, d, v, x: { '社區': a, '青職': b, '兒童家長': c }, by, at: at + u * 3600e3, mine: !!mine });
   const reports = PARAMS.get('pv') === 'empty' ? [] : [
@@ -432,7 +455,7 @@ const demoDb = () => DEMO_DB_ || (DEMO_DB_ = (() => {
     // 第二篇夜間班（同班別的第二堂）：南一只來了甲會所（應該 1/2 個場地、還沒完成），北一兩個場地都到了
     rep(2, '南一', '甲會所', 15, 3, 1, '簡晨光', true), rep(2, '北一', '丁會所', 22, 5, 1, '陳弟兄'), rep(2, '北一', '戊會所', 10, 1, 0, '林姊妹'),
   ];
-  return { me: { displayName: '簡晨光', isAdmin: true, noAdmin: false }, tab: '2026十二月訓練禱研背講', title: '2026十二月半年度訓練禱研背講參加情形', units: U, districts, venues, reports, allowNewVenue: true,
+  return { me: { displayName: '簡晨光', isAdmin: true, noAdmin: false }, tab: '2026十二月訓練禱研背講', title: '2026十二月半年度訓練禱研背講參加情形', units: U, districts, venues, reports, bases, allowNewVenue: true,
     log: [{ at: at + 60e3, act: '修改', unit: U[0].key, d: '南一', v: '甲會所', before: { '社區': 16, '青職': 4, '兒童家長': 2 }, after: { '社區': 18, '青職': 4, '兒童家長': 2 }, by: '簡晨光' },
       { at: at, act: '新增', unit: U[0].key, d: '北一', v: '丁會所', before: '', after: { '社區': 30, '青職': 8, '兒童家長': 3 }, by: '陳弟兄' }] };
 })());
@@ -543,7 +566,7 @@ function begin() {
   fixSel();
   S.unit = defaultUnit();
   if (param('p') != null) S.tab = 'progress';
-  if (['report', 'progress', 'send', 'admin'].includes(param('tab'))) S.tab = param('tab');
+  if (['report', 'progress', 'ratio', 'send', 'admin'].includes(param('tab'))) S.tab = param('tab');
   if (S.tab === 'admin' && !canAdminTab()) S.tab = 'report';
   render();
   if (S.tab === 'admin') loadAdmin();
@@ -562,9 +585,9 @@ function header() {
 }
 function render() {
   document.title = t('appTitle');
-  const tabs = [['report', 'tabReport'], ['progress', 'tabProgress'], ['send', 'tabSend']];
+  const tabs = [['report', 'tabReport'], ['progress', 'tabProgress'], ['ratio', 'tabRatio'], ['send', 'tabSend']];
   if (canAdminTab()) tabs.push(['admin', 'tabAdmin']);
-  const panel = { report: reportPanel, progress: progressPanel, send: sendPanel, admin: adminPanel }[S.tab]();
+  const panel = { report: reportPanel, progress: progressPanel, ratio: ratioPanel, send: sendPanel, admin: adminPanel }[S.tab]();
   $app.innerHTML = header()
     + (DEMO ? `<p class="demo-note">${esc(t('demoNote'))}</p>` : '')
     + `<nav class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${S.tab === k}" data-act="tab" data-k="${k}">${esc(t(n))}</button>`).join('')}</nav>`
@@ -690,6 +713,9 @@ function adminPanel() {
   const actName = a => ({ '新增': t('actAdd'), '修改': t('actEdit'), '刪除': t('actDel') })[a] || a;
   return `<section class="card"><h2>${esc(t('adminTab'))}</h2><p class="hint">${esc(t('adminTabHint'))}</p>
       <select class="text" style="width:100%" data-chg="settab">${A.tabs.map(x => `<option${x === D.tab ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></section>
+    <section class="card"><h2>${esc(t('adminBases'))}</h2><p class="hint">${esc(t('adminBasesHint'))}</p>
+      <table class="bt"><thead><tr><th>${esc(t('district'))}</th><th>${esc(t('base'))}</th><th>${esc(t('ybase'))}</th></tr></thead><tbody>${D.districts.map(d => { const b = (D.bases || {})[d] || {}; return `<tr><th>${esc(d)}</th><td><input class="text" inputmode="numeric" maxlength="5" data-base="${esc(d)}" data-bk="t" value="${b.t || ''}" aria-label="${esc(d)} ${esc(t('base'))}"></td><td><input class="text" inputmode="numeric" maxlength="5" data-base="${esc(d)}" data-bk="y" value="${b.y || ''}" aria-label="${esc(d)} ${esc(t('ybase'))}"></td></tr>`; }).join('')}</tbody></table>
+      <button class="btn primary" style="margin-top:12px" data-act="savebases">${esc(t('saveBases'))}</button></section>
     <section class="card"><h2>${esc(t('adminVenues'))}</h2>
       <label class="switch"><input type="checkbox" data-chg="allow"${D.allowNewVenue ? ' checked' : ''}>${esc(t('adminAllow'))}</label>
       ${D.districts.map(d => `<div class="dhead">${esc(d)}</div><div class="vl">${(D.venues[d] || []).map(v => `<span class="vtag">${esc(v)}<button data-act="vrename" data-d="${esc(d)}" data-k="${esc(v)}" aria-label="rename">✎</button><button data-act="vdel" data-d="${esc(d)}" data-k="${esc(v)}" aria-label="${esc(t('venueDel'))}">✕</button></span>`).join('')}</div>
@@ -702,6 +728,78 @@ function adminPanel() {
 async function loadAdmin() {
   if (!D.me.isAdmin) return;
   try { S.admin = await api('adminInfo'); if (S.tab === 'admin') render(); } catch (e) { toast(e.message); }
+}
+
+/* ---------- 比例：同一篇的夜間班、日間班放在一起，算佔基數比 ---------- */
+const lessons = () => [...new Set(D.units.map(u => u.lesson))];
+const ypField = u => (u.fields || []).find(f => /青職/.test(f));
+const pct = (a, b) => b ? (a / b * 100).toFixed(2) + '%' : '—';
+/** 表格資料：網頁上的表和存成的圖片共用 */
+function ratioModel(lesson) {
+  const units = D.units.filter(u => u.lesson === lesson), B = D.bases || {};
+  const yf = units.map(ypField).find(Boolean);
+  const rows = D.districts.map(d => {
+    const b = B[d] || {}, cells = units.map(u => { const x = sums(u, d).x; return u.fields.map(f => num(x[f])); });
+    const total = units.reduce((s, u) => s + totalOf(u, sums(u, d).x), 0);
+    const yp = units.reduce((s, u) => s + (ypField(u) ? num(sums(u, d).x[ypField(u)]) : 0), 0);
+    return { d, t: num(b.t), y: num(b.y), cells, total, yp };
+  });
+  const sum = k => rows.reduce((s, r) => s + r[k], 0);
+  const sub = { d: t('subtotal'), t: sum('t'), y: sum('y'), cells: units.map((u, i) => u.fields.map((f, j) => rows.reduce((s, r) => s + r.cells[i][j], 0))), total: sum('total'), yp: sum('yp') };
+  return { lesson, units, yf, rows, sub, hasBases: rows.some(r => r.t || r.y) };
+}
+function ratioPanel() {
+  const ls = lessons();
+  if (!S.lesson || !ls.includes(S.lesson)) S.lesson = (unitByKey(S.unit) || D.units[0]).lesson;
+  const M = ratioModel(S.lesson), short = u => u.cls;
+  const ycls = (u, f) => f === ypField(u) ? ' class="y"' : '';
+  const row = (r, cls) => `<tr${cls ? ` class="${cls}"` : ''}><th>${esc(r.d)}</th><td>${r.t || ''}</td><td>${r.y || ''}</td>${M.units.map((u, i) => u.fields.map((f, j) => `<td${ycls(u, f)}>${r.cells[i][j]}</td>`).join('')).join('')}<td class="p">${pct(r.total, r.t)}</td>${M.yf ? `<td class="p y">${pct(r.yp, r.y)}</td>` : ''}</tr>`;
+  return `<div class="chips" role="group" aria-label="${esc(t('whichLesson'))}">${ls.map(l => `<button class="chip" aria-pressed="${l === S.lesson}" data-act="lesson" data-k="${esc(l)}"><span class="c">${esc(l)}</span></button>`).join('')}</div>
+    <section class="card"><h3>${esc(S.lesson)}<small class="hint" style="font-weight:400"> ${esc(t('ratioHint'))}</small></h3>
+      ${M.hasBases ? '' : `<p class="note bad">${esc(t(D.me.isAdmin ? 'noBasesAdmin' : 'noBases'))}</p>`}
+      <div class="rt-wrap"><table class="rt"><thead>
+        <tr><th rowspan="2">${esc(t('district'))}</th><th rowspan="2">${esc(t('base'))}</th><th rowspan="2">${esc(t('ybase'))}</th>${M.units.map(u => `<th colspan="${u.fields.length}">${esc(short(u))}</th>`).join('')}<th colspan="${M.yf ? 2 : 1}">${esc(t('ratioCol'))}</th></tr>
+        <tr>${M.units.map(u => u.fields.map(f => `<th${ycls(u, f)}>${esc(f)}</th>`).join('')).join('')}<th>${esc(t('ratioTotal'))}</th>${M.yf ? `<th class="y">${esc(M.yf)}</th>` : ''}</tr>
+      </thead><tbody>${M.rows.map(r => row(r)).join('')}${row(M.sub, 'sub')}
+        <tr class="grand"><th colspan="3">${esc(t('grand'))}</th><td colspan="${M.units.reduce((s, u) => s + u.fields.length, 0)}">${M.sub.total}</td><td colspan="${M.yf ? 2 : 1}"></td></tr></tbody></table></div>
+      <button class="btn primary" style="margin-top:14px" data-act="ratioimg">${esc(t('saveImage'))}</button>
+      <p class="hint">${esc(t('ratioRule'))}</p></section>`;
+}
+/** 把比例表畫成圖片（不靠外部套件，LINE 裡面也能用） */
+function ratioPng(M) {
+  const F = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', S2 = 2, RH = 40, PAD = 14;
+  const head1 = [{ t: t('district'), rs: 2 }, { t: t('base'), rs: 2 }, { t: t('ybase'), rs: 2 }, ...M.units.map(u => ({ t: u.cls, cs: u.fields.length })), { t: t('ratioCol'), cs: M.yf ? 2 : 1 }];
+  const head2 = [...M.units.flatMap(u => u.fields.map(f => ({ t: f, y: f === ypField(u) }))), { t: t('ratioTotal') }, ...(M.yf ? [{ t: M.yf, y: true }] : [])];
+  const line = (r, bold) => [r.d, r.t || '', r.y || '', ...M.units.flatMap((u, i) => u.fields.map((f, j) => ({ t: r.cells[i][j], y: f === ypField(u) }))), pct(r.total, r.t), ...(M.yf ? [{ t: pct(r.yp, r.y), y: true }] : [])]
+    .map((c, k) => Object.assign(typeof c === 'object' ? c : { t: c }, { b: bold || k === 0 }));
+  const body = [...M.rows.map(r => line(r)), line(M.sub, true)];
+  const ncol = body[0].length, cv = document.createElement('canvas'), g = cv.getContext('2d');
+  const w = Array(ncol).fill(0), mw = (txt, b) => { g.font = `${b ? 700 : 400} 16px ${F}`; return g.measureText(String(txt)).width + PAD * 2; };
+  body.forEach(r => r.forEach((c, k) => { w[k] = Math.max(w[k], mw(c.t, c.b)); }));
+  head2.forEach((c, k) => { w[3 + k] = Math.max(w[3 + k], mw(c.t, true)); });
+  [0, 1, 2].forEach(k => { w[k] = Math.max(w[k], mw(head1[k].t, true)); });
+  let col = 3; head1.slice(3).forEach(c => { const need = mw(c.t, true), have = w.slice(col, col + c.cs).reduce((a, b) => a + b, 0); if (need > have) for (let k = col; k < col + c.cs; k++) w[k] += (need - have) / c.cs; col += c.cs; });
+  const x0 = 20, titleH = 64, W = w.reduce((a, b) => a + b, 0) + x0 * 2, H = titleH + RH * (2 + body.length + 1) + 44;
+  cv.width = W * S2; cv.height = H * S2; g.scale(S2, S2);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#243028'; g.font = `700 20px ${F}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(`${D.title || D.tab}`, x0, 22); g.font = `700 17px ${F}`; g.fillStyle = '#3A6848'; g.fillText(`${M.lesson}　${t('ratioCol')}`, x0, 48);
+  const X = k => x0 + w.slice(0, k).reduce((a, b) => a + b, 0);
+  const cell = (k, cs, r, rs, txt, o) => {
+    const x = X(k), y = titleH + r * RH, cw = w.slice(k, k + cs).reduce((a, b) => a + b, 0), ch = RH * rs;
+    if (o.fill) { g.fillStyle = o.fill; g.fillRect(x, y, cw, ch); }
+    g.strokeStyle = '#9AA59E'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, cw, ch);
+    g.fillStyle = o.color || '#243028'; g.font = `${o.b ? 700 : 400} 16px ${F}`; g.textAlign = o.left ? 'left' : o.right ? 'right' : 'center';
+    g.fillText(String(txt), o.left ? x + PAD : o.right ? x + cw - PAD : x + cw / 2, y + ch / 2 + 1);
+  };
+  col = 0; head1.forEach(c => { cell(col, c.cs || 1, 0, c.rs || 1, c.t, { b: true, fill: '#E3EDE4' }); col += c.cs || 1; });
+  head2.forEach((c, k) => cell(3 + k, 1, 1, 1, c.t, { b: true, fill: c.y ? '#D9E3DB' : '#E3EDE4' }));
+  body.forEach((r, i) => r.forEach((c, k) => cell(k, 1, 2 + i, 1, c.t, { b: c.b, left: k === 0, right: k > 0, fill: i === body.length - 1 ? '#F1F5F1' : c.y ? '#F2F2F2' : '' })));
+  const gr = 2 + body.length, ncells = M.units.reduce((a, u) => a + u.fields.length, 0);
+  cell(0, 3, gr, 1, t('grand'), { b: true, fill: '#F1F5F1' }); cell(3, ncells, gr, 1, M.sub.total, { b: true, fill: '#F1F5F1', color: '#2F7A4F' }); cell(3 + ncells, M.yf ? 2 : 1, gr, 1, '', { fill: '#F1F5F1' });
+  g.font = `400 12px ${F}`; g.fillStyle = '#66726B'; g.textAlign = 'left';
+  g.fillText(`${t('ratioRule')}　${fmtTime(Date.now())}`, x0, H - 20);
+  return cv;
 }
 
 /* ================= LINE 圖卡 ================= */
@@ -925,6 +1023,23 @@ const ACT = {
     if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = t('forgetAsk'); return; }
     el.disabled = true;
     try { await api('forgetMe'); toast(t('forgetDone')); closeSheet(); await refresh(true).catch(() => {}); } catch (e) { toast(e.message || String(e)); el.disabled = false; }
+  },
+  lesson(el) { S.lesson = el.dataset.k; render(); },
+  async savebases(el) {
+    const b = {};
+    $app.querySelectorAll('[data-base]').forEach(i => { const d = i.dataset.base; (b[d] = b[d] || {})[i.dataset.bk] = i.value.replace(/[^\d０-９]/g, ''); });
+    el.disabled = true;
+    try { const r = DEMO ? { bases: Object.fromEntries(Object.entries(b).map(([d, v]) => [d, { t: num(v.t), y: num(v.y) }])) } : await api('setBases', { bases: b }); D.bases = r.bases; writeCache(); toast(t('saved')); render(); }
+    catch (e) { toast(e.message || String(e)); el.disabled = false; }
+  },
+  async ratioimg() {
+    const cv = ratioPng(ratioModel(S.lesson)), name = `${S.lesson}-${t('ratioCol')}.png`;
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const file = new File([blob], name, { type: 'image/png' });
+    // 手機能直接分享圖片就分享（可傳 LINE、存相簿）；不行就顯示圖片，長按儲存
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(blob);
+    sheet(`<h3>${esc(t('saveImage'))}</h3><p class="hint">${esc(t('imgHint'))}</p><img src="${url}" alt="${esc(name)}" style="width:100%;border:1px solid var(--rule);border-radius:8px"><a class="btn" style="margin-top:12px" href="${url}" download="${esc(name)}">${esc(t('download'))}</a>`);
   },
   async vadd(el) {
     const d = el.dataset.d, inp = $('va-' + d), v = cleanVenue(inp.value);
