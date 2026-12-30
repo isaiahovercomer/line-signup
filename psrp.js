@@ -218,7 +218,7 @@ const I18N = {
   zh: {
     appTitle: '訓練人數回報', tabReport: '回報', tabProgress: '進度', tabRatio: '比例', tabSend: '發圖卡', tabAdmin: '管理',
     whichLesson: '哪一篇', base: '基數', ybase: '青職基數', ratioCol: '佔基數比', ratioTotal: '總數', subtotal: '小計', grand: '合計',
-    ratioHint: '夜間班、日間班合計', ratioRule: '佔基數比：總數＝該篇各班總人數（社區＋青職）÷ 基數；青職＝青職人數 ÷ 青職基數。', saveImage: '存成圖片',
+    ratioHint: '夜間班、日間班合計', saveTall: '存成圖片（直式）', saveWide: '存成圖片（橫式）', tallName: '直式', wideName: '橫式', ratioShort: '比', peopleTotal: '共 {n} 人', ratioRule: '佔基數比：總數＝該篇各班總人數（社區＋青職）÷ 基數；青職＝青職人數 ÷ 青職基數。', saveImage: '存成圖片',
     imgHint: '長按圖片可以儲存或轉傳到 LINE。', download: '下載圖片', noBases: '還沒有填基數，請管理員在「管理」頁填寫。', noBasesAdmin: '還沒有填基數，請到「管理」頁的「基數」填寫。',
     adminBases: '基數', adminBasesHint: '各照顧區的基數和青職基數，用來算「比例」頁的佔基數比。新的一期沿用上一期，有變動再改。', saveBases: '儲存基數',
     demoNote: '預覽模式：目前使用範例資料，不會寫進試算表。',
@@ -271,7 +271,7 @@ const I18N = {
   en: {
     appTitle: 'Training Attendance', tabReport: 'Report', tabProgress: 'Progress', tabRatio: 'Ratios', tabSend: 'Send card', tabAdmin: 'Admin',
     whichLesson: 'Which lesson', base: 'Base', ybase: 'Young-pro base', ratioCol: 'Share of base', ratioTotal: 'Total', subtotal: 'Subtotal', grand: 'Grand total',
-    ratioHint: 'evening + day classes', ratioRule: 'Share of base: Total = all classes’ attendance for this lesson (community + young professionals) ÷ base; young pros = young professionals ÷ young-pro base.', saveImage: 'Save as image',
+    ratioHint: 'evening + day classes', saveTall: 'Save image (portrait)', saveWide: 'Save image (landscape)', tallName: 'portrait', wideName: 'landscape', ratioShort: ' %', peopleTotal: '{n} people', ratioRule: 'Share of base: Total = all classes’ attendance for this lesson (community + young professionals) ÷ base; young pros = young professionals ÷ young-pro base.', saveImage: 'Save as image',
     imgHint: 'Long-press the image to save it or forward it to LINE.', download: 'Download image', noBases: 'Base numbers have not been entered yet. Ask an admin to fill them in on the Admin tab.', noBasesAdmin: 'Base numbers have not been entered yet. Fill them in under "Base" on the Admin tab.',
     adminBases: 'Base numbers', adminBasesHint: 'Each district’s base and young-pro base, used for the share-of-base figures on the Ratios tab. A new period reuses the previous numbers until you change them.', saveBases: 'Save base numbers',
     demoNote: 'Preview mode: sample data only. Nothing is written to the sheet.',
@@ -733,7 +733,7 @@ async function loadAdmin() {
 /* ---------- 比例：同一篇的夜間班、日間班放在一起，算佔基數比 ---------- */
 const lessons = () => [...new Set(D.units.map(u => u.lesson))];
 const ypField = u => (u.fields || []).find(f => /青職/.test(f));
-const pct = (a, b) => b ? (a / b * 100).toFixed(2) + '%' : '—';
+const pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—'; // 佔基數比四捨五入到小數點後一位
 /** 表格資料：網頁上的表和存成的圖片共用 */
 function ratioModel(lesson) {
   const units = D.units.filter(u => u.lesson === lesson), B = D.bases || {};
@@ -762,43 +762,82 @@ function ratioPanel() {
         <tr>${M.units.map(u => u.fields.map(f => `<th${ycls(u, f)}>${esc(f)}</th>`).join('')).join('')}<th>${esc(t('ratioTotal'))}</th>${M.yf ? `<th class="y">${esc(M.yf)}</th>` : ''}</tr>
       </thead><tbody>${M.rows.map(r => row(r)).join('')}${row(M.sub, 'sub')}
         <tr class="grand"><th colspan="3">${esc(t('grand'))}</th><td colspan="${M.units.reduce((s, u) => s + u.fields.length, 0)}">${M.sub.total}</td><td colspan="${M.yf ? 2 : 1}"></td></tr></tbody></table></div>
-      <button class="btn primary" style="margin-top:14px" data-act="ratioimg">${esc(t('saveImage'))}</button>
+      <div class="row2" style="margin-top:14px"><button class="btn primary" data-act="ratioimg" data-k="tall">${esc(t('saveTall'))}</button><button class="btn primary" data-act="ratioimg" data-k="wide">${esc(t('saveWide'))}</button></div>
       <p class="hint">${esc(t('ratioRule'))}</p></section>`;
 }
-/** 把比例表畫成圖片（不靠外部套件，LINE 裡面也能用） */
-function ratioPng(M) {
-  const F = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', S2 = 2, RH = 40, PAD = 14;
-  const head1 = [{ t: t('district'), rs: 2 }, { t: t('base'), rs: 2 }, { t: t('ybase'), rs: 2 }, ...M.units.map(u => ({ t: u.cls, cs: u.fields.length })), { t: t('ratioCol'), cs: M.yf ? 2 : 1 }];
-  const head2 = [...M.units.flatMap(u => u.fields.map(f => ({ t: f, y: f === ypField(u) }))), { t: t('ratioTotal') }, ...(M.yf ? [{ t: M.yf, y: true }] : [])];
-  const line = (r, bold) => [r.d, r.t || '', r.y || '', ...M.units.flatMap((u, i) => u.fields.map((f, j) => ({ t: r.cells[i][j], y: f === ypField(u) }))), pct(r.total, r.t), ...(M.yf ? [{ t: pct(r.yp, r.y), y: true }] : [])]
-    .map((c, k) => Object.assign(typeof c === 'object' ? c : { t: c }, { b: bold || k === 0 }));
-  const body = [...M.rows.map(r => line(r)), line(M.sub, true)];
-  const ncol = body[0].length, cv = document.createElement('canvas'), g = cv.getContext('2d');
-  const w = Array(ncol).fill(0), mw = (txt, b) => { g.font = `${b ? 700 : 400} 16px ${F}`; return g.measureText(String(txt)).width + PAD * 2; };
-  body.forEach(r => r.forEach((c, k) => { w[k] = Math.max(w[k], mw(c.t, c.b)); }));
-  head2.forEach((c, k) => { w[3 + k] = Math.max(w[3 + k], mw(c.t, true)); });
-  [0, 1, 2].forEach(k => { w[k] = Math.max(w[k], mw(head1[k].t, true)); });
-  let col = 3; head1.slice(3).forEach(c => { const need = mw(c.t, true), have = w.slice(col, col + c.cs).reduce((a, b) => a + b, 0); if (need > have) for (let k = col; k < col + c.cs; k++) w[k] += (need - have) / c.cs; col += c.cs; });
-  const x0 = 20, titleH = 64, W = w.reduce((a, b) => a + b, 0) + x0 * 2, H = titleH + RH * (2 + body.length + 1) + 44;
-  cv.width = W * S2; cv.height = H * S2; g.scale(S2, S2);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#243028'; g.font = `700 20px ${F}`; g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillText(`${D.title || D.tab}`, x0, 22); g.font = `700 17px ${F}`; g.fillStyle = '#3A6848'; g.fillText(`${M.lesson}　${t('ratioCol')}`, x0, 48);
-  const X = k => x0 + w.slice(0, k).reduce((a, b) => a + b, 0);
-  const cell = (k, cs, r, rs, txt, o) => {
-    const x = X(k), y = titleH + r * RH, cw = w.slice(k, k + cs).reduce((a, b) => a + b, 0), ch = RH * rs;
-    if (o.fill) { g.fillStyle = o.fill; g.fillRect(x, y, cw, ch); }
-    g.strokeStyle = '#9AA59E'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, cw, ch);
-    g.fillStyle = o.color || '#243028'; g.font = `${o.b ? 700 : 400} 16px ${F}`; g.textAlign = o.left ? 'left' : o.right ? 'right' : 'center';
-    g.fillText(String(txt), o.left ? x + PAD : o.right ? x + cw - PAD : x + cw / 2, y + ch / 2 + 1);
+/** 把比例表畫成圖片（和 LINE 圖卡同一套風格：深綠標題帶、黃色重點字、白底、不用格線）。
+    mode：'tall' 直式（手機看：每區夜間／日間人數、總數、佔比）、'wide' 橫式（完整欄位） */
+function ratioPng(M, mode) {
+  const F = '-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif', SC = 2;
+  const ink = C.ink, muted = C.muted, faint = '#A9B4AD', rule = '#E3EAE4', green = C.primary, ok = C.ok;
+  const tall = mode === 'tall', U = M.units;
+  const clsName = u => String(u.cls || '').replace(/[（(].*$/, '') || u.lesson;
+  const clsDate = u => (/[（(]([^）)]+)[）)]/.exec(u.cls || '') || [])[1] || '';
+  // 欄位：label／sub（表頭第二行）、v(r)＝格子內容、st＝樣式
+  const cols = [{ label: t('district'), left: true, w: tall ? 150 : 96, v: r => r.d, st: 'name', sub2: tall ? r => (r.t ? t('base') + ' ' + r.t : '') + (r.y ? '・' + t('ybase').replace(t('base'), '') + ' ' + r.y : '') : null }];
+  const groups = [];
+  if (tall) {
+    U.forEach((u, i) => cols.push({ label: clsName(u), sub: clsDate(u), w: 92, v: r => U[i] ? sumUnit(r, i) : 0 }));
+    cols.push({ label: t('ratioTotal'), w: 92, v: r => r.total, st: 'bold' });
+    cols.push({ label: t('ratioCol'), w: 118, v: r => pct(r.total, r.t), st: 'pct' });
+    if (M.yf) { cols.push({ label: M.yf, w: 76, v: r => r.yp, st: 'y' }); cols.push({ label: M.yf + t('ratioShort'), w: 112, v: r => pct(r.yp, r.y), st: 'ypct' }); }
+  } else {
+    cols.push({ label: t('base'), w: 82, v: r => r.t || '—', st: 'mut' }, { label: t('ybase'), w: 100, v: r => r.y || '—', st: 'mut' });
+    U.forEach((u, i) => { const g = { label: u.cls, from: cols.length }; u.fields.forEach((f, j) => cols.push({ label: f, w: Math.max(76, f.length * 19 + 24), v: r => r.cells[i][j], st: f === ypField(u) ? 'yc' : '' })); g.to = cols.length; groups.push(g); });
+    const g = { label: t('ratioCol'), from: cols.length };
+    cols.push({ label: t('ratioTotal'), w: 116, v: r => pct(r.total, r.t), st: 'pct' });
+    if (M.yf) cols.push({ label: M.yf, w: 116, v: r => pct(r.yp, r.y), st: 'ypct' });
+    g.to = cols.length; groups.push(g);
+  }
+  function sumUnit(r, i) { const u = U[i]; return u.fields.reduce((s, f, j) => s + (isSub(f) ? 0 : r.cells[i][j]), 0); }
+  const PADX = 28, CARD = 22, tableW = cols.reduce((s, c) => s + c.w, 0), W = tableW + PADX * 2 + CARD * 2;
+  const HEAD = 132, GH = groups.length ? 30 : 0, TH = tall ? 54 : 34, RH = tall ? 60 : 48, rowsN = M.rows.length;
+  const H = CARD * 2 + HEAD + 26 + GH + TH + RH * (rowsN + 1) + 26 + 56;
+  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  cv.width = W * SC; cv.height = H * SC; g.scale(SC, SC); g.textBaseline = 'middle';
+  const rr = (x, y, w, h, r, top) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); if (top) { g.lineTo(x + w, y + h); g.lineTo(x, y + h); } else { g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); } g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const txt = (s, x, y, o) => { g.font = `${o.w || 400} ${o.s || 18}px ${F}`; g.fillStyle = o.c || ink; g.textAlign = o.a || 'left'; g.fillText(String(s), x, y); };
+  // 背景＋卡片
+  g.fillStyle = '#E8EFE9'; g.fillRect(0, 0, W, H);
+  g.save(); g.shadowColor = 'rgba(36,48,40,.12)'; g.shadowBlur = 18; g.shadowOffsetY = 4; rr(CARD, CARD, W - CARD * 2, H - CARD * 2, 20); g.fillStyle = '#fff'; g.fill(); g.restore();
+  rr(CARD, CARD, W - CARD * 2, HEAD, 20, true); g.fillStyle = green; g.fill();
+  const X0 = CARD + PADX;
+  txt(D.title || D.tab, X0, CARD + 32, { s: 17, c: 'rgba(255,255,255,.82)' });
+  txt(`${M.lesson}　${t('ratioCol')}`, X0, CARD + 70, { s: 31, w: 800, c: '#fff' });
+  txt(`${U.map(clsName).join('＋')} · ${t('peopleTotal', { n: M.sub.total })} · ${t('ratioCol')} ${pct(M.sub.total, M.sub.t)}`, X0, CARD + 106, { s: 19, w: 700, c: C.amber });
+  // 欄位位置
+  const xs = []; cols.reduce((x, c) => { xs.push(x); return x + c.w; }, X0);
+  const cx = (k, c) => c.left ? xs[k] + 6 : xs[k] + c.w - 10;
+  let y = CARD + HEAD + 26;
+  // 班別群組（橫式）
+  groups.forEach(gr => { const x1 = xs[gr.from], x2 = xs[gr.to - 1] + cols[gr.to - 1].w; txt(gr.label, (x1 + x2) / 2, y + GH / 2, { s: 15, w: 700, c: green, a: 'center' }); g.fillStyle = C.soft; g.fillRect(x1 + 8, y + GH - 4, x2 - x1 - 16, 2); });
+  y += GH;
+  // 表頭
+  cols.forEach((c, k) => {
+    if (c.sub) { txt(c.label, cx(k, c), y + TH / 2 - 10, { s: 15, w: 700, c: muted, a: c.left ? 'left' : 'right' }); txt(c.sub, cx(k, c), y + TH / 2 + 12, { s: 13, c: faint, a: c.left ? 'left' : 'right' }); }
+    else txt(c.label, cx(k, c), y + TH / 2, { s: 15, w: 700, c: muted, a: c.left ? 'left' : 'right' });
+  });
+  y += TH; g.fillStyle = ink; g.fillRect(X0, y - 1, tableW, 2);
+  // 每一列
+  const yCols = cols.map((c, k) => (c.st === 'yc' || c.st === 'y' || c.st === 'ypct') ? k : -1).filter(k => k >= 0);
+  const drawRow = (r, sub) => {
+    if (!sub) yCols.forEach(k => { g.fillStyle = '#F5F8F5'; g.fillRect(xs[k], y, cols[k].w, RH); });
+    cols.forEach((c, k) => {
+      const v = c.v(r), zero = v === 0 || v === '0.0%' || v === '—';
+      const o = { s: c.st === 'name' ? 19 : 19, w: sub || c.st === 'name' || c.st === 'pct' || c.st === 'ypct' || c.st === 'bold' ? 700 : 400, a: c.left ? 'left' : 'right',
+        c: zero && !sub ? faint : c.st === 'mut' ? muted : c.st === 'ypct' ? green : (c.st === 'pct' && sub) ? ok : ink };
+      if (c.sub2 && !sub && c.sub2(r)) { txt(v, cx(k, c), y + RH / 2 - 10, o); txt(c.sub2(r), cx(k, c), y + RH / 2 + 13, { s: 12.5, c: faint }); }
+      else txt(v, cx(k, c), y + RH / 2, o);
+    });
+    y += RH;
   };
-  col = 0; head1.forEach(c => { cell(col, c.cs || 1, 0, c.rs || 1, c.t, { b: true, fill: '#E3EDE4' }); col += c.cs || 1; });
-  head2.forEach((c, k) => cell(3 + k, 1, 1, 1, c.t, { b: true, fill: c.y ? '#D9E3DB' : '#E3EDE4' }));
-  body.forEach((r, i) => r.forEach((c, k) => cell(k, 1, 2 + i, 1, c.t, { b: c.b, left: k === 0, right: k > 0, fill: i === body.length - 1 ? '#F1F5F1' : c.y ? '#F2F2F2' : '' })));
-  const gr = 2 + body.length, ncells = M.units.reduce((a, u) => a + u.fields.length, 0);
-  cell(0, 3, gr, 1, t('grand'), { b: true, fill: '#F1F5F1' }); cell(3, ncells, gr, 1, M.sub.total, { b: true, fill: '#F1F5F1', color: '#2F7A4F' }); cell(3 + ncells, M.yf ? 2 : 1, gr, 1, '', { fill: '#F1F5F1' });
-  g.font = `400 12px ${F}`; g.fillStyle = '#66726B'; g.textAlign = 'left';
-  g.fillText(`${t('ratioRule')}　${fmtTime(Date.now())}`, x0, H - 20);
+  M.rows.forEach(r => { drawRow(r); g.fillStyle = rule; g.fillRect(X0, y - 1, tableW, 1); });
+  g.fillStyle = ink; g.fillRect(X0, y, tableW, 2); y += 2;
+  drawRow(M.sub, true);
+  // 說明
+  y += 12; g.fillStyle = rule; g.fillRect(X0, y, tableW, 1);
+  txt(t('ratioRule'), X0, y + 22, { s: 13, c: muted });
+  txt(fmtTime(Date.now()), X0 + tableW, y + 22, { s: 13, c: faint, a: 'right' });
   return cv;
 }
 
@@ -1032,8 +1071,8 @@ const ACT = {
     try { const r = DEMO ? { bases: Object.fromEntries(Object.entries(b).map(([d, v]) => [d, { t: num(v.t), y: num(v.y) }])) } : await api('setBases', { bases: b }); D.bases = r.bases; writeCache(); toast(t('saved')); render(); }
     catch (e) { toast(e.message || String(e)); el.disabled = false; }
   },
-  async ratioimg() {
-    const cv = ratioPng(ratioModel(S.lesson)), name = `${S.lesson}-${t('ratioCol')}.png`;
+  async ratioimg(el) {
+    const mode = (el && el.dataset.k) || 'tall', cv = ratioPng(ratioModel(S.lesson), mode), name = `${S.lesson}-${t('ratioCol')}-${t(mode === 'tall' ? 'tallName' : 'wideName')}.png`;
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     const file = new File([blob], name, { type: 'image/png' });
     // 手機能直接分享圖片就分享（可傳 LINE、存相簿）；不行就顯示圖片，長按儲存
