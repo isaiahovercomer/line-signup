@@ -135,6 +135,7 @@ const CSS = `
   .bt th, .bt td { padding: 4px; text-align: left; }
   .bt td input { height: 44px; width: 100%; text-align: right; }
   .pt tr.part td:first-child, .pt tr.part td small { color: var(--danger); } /* 這一區還有場地沒回報 */
+  .pt tr.nc td { color: var(--muted); } .pt tr.nc td.w { color: var(--muted); font-weight: 700; } .pt tr.wait, .pt tr.nc { cursor: pointer; }
   .pt tr.sub td { background: var(--bg); font-size: 14px; padding: 7px 4px; }
   .pt tr.sub td:first-child { font-weight: 500; padding-left: 12px; white-space: normal; }
   .pt tr.sub td:first-child i { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-2); }
@@ -218,7 +219,7 @@ const I18N = {
   zh: {
     appTitle: '訓練人數回報', tabReport: '回報', tabProgress: '進度', tabRatio: '比例', tabSend: '發圖卡', tabAdmin: '管理',
     whichLesson: '哪一篇', base: '基數', ybase: '青職基數', ratioCol: '佔基數比', ratioTotal: '總數', subtotal: '小計', grand: '合計',
-    ratioHint: '夜間班、日間班合計', saveTall: '存成圖片（直式）', saveWide: '存成圖片（橫式）', tallName: '直式', wideName: '橫式', ratioShort: '比', peopleTotal: '共 {n} 人', ratioRule: '佔基數比：總數＝該篇各班總人數（社區＋青職）÷ 基數；青職＝青職人數 ÷ 青職基數。', saveImage: '存成圖片',
+    ratioHint: '夜間班、日間班合計', noClass: '未開班', ncTap: '點一下可改', ncAsk: '{d} 的{kind}沒有開班', ncIsSet: '{d} 的{kind}已標成未開班（點這裡改回）', ncAskTitle: '{d} 的{kind}沒有開班？', ncAskBody: '標成未開班後，這一期所有{kind}的{d}都會自動填 0，進度也算已回報，不用每次回報。之後有開班可以隨時改回來；有人回報了人數，也會自動改回有開班。', ncSet: '標成未開班', ncSetTitle: '{d} 的{kind}：未開班', ncSetBody: '這一期所有{kind}的{d}都自動填 0。如果有開班了，改回來後就能照常回報。', ncUnset: '改成有開班', ncDone: '已把 {d} 的{kind}標成未開班', ncUndone: '已把 {d} 的{kind}改成有開班', ncZeroHint: '這次的數字都是 0。如果是因為{kind}沒有開班，可以標成未開班，以後就自動填 0。', cancel: '取消', saveTall: '存成圖片（直式）', saveWide: '存成圖片（橫式）', tallName: '直式', wideName: '橫式', ratioShort: '比', peopleTotal: '共 {n} 人', ratioRule: '佔基數比：總數＝該篇各班總人數（社區＋青職）÷ 基數；青職＝青職人數 ÷ 青職基數。', saveImage: '存成圖片',
     imgHint: '長按圖片可以儲存或轉傳到 LINE。', download: '下載圖片', noBases: '還沒有填基數，請管理員在「管理」頁填寫。', noBasesAdmin: '還沒有填基數，請到「管理」頁的「基數」填寫。',
     adminBases: '基數', adminBasesHint: '各照顧區的基數和青職基數，用來算「比例」頁的佔基數比。新的一期沿用上一期，有變動再改。', saveBases: '儲存基數',
     demoNote: '預覽模式：目前使用範例資料，不會寫進試算表。',
@@ -271,7 +272,7 @@ const I18N = {
   en: {
     appTitle: 'Training Attendance', tabReport: 'Report', tabProgress: 'Progress', tabRatio: 'Ratios', tabSend: 'Send card', tabAdmin: 'Admin',
     whichLesson: 'Which lesson', base: 'Base', ybase: 'Young-pro base', ratioCol: 'Share of base', ratioTotal: 'Total', subtotal: 'Subtotal', grand: 'Grand total',
-    ratioHint: 'evening + day classes', saveTall: 'Save image (portrait)', saveWide: 'Save image (landscape)', tallName: 'portrait', wideName: 'landscape', ratioShort: ' %', peopleTotal: '{n} people', ratioRule: 'Share of base: Total = all classes’ attendance for this lesson (community + young professionals) ÷ base; young pros = young professionals ÷ young-pro base.', saveImage: 'Save as image',
+    ratioHint: 'evening + day classes', noClass: 'No class', ncTap: 'tap to change', ncAsk: 'No {kind} in {d}', ncIsSet: '{d} has no {kind} (tap to change)', ncAskTitle: 'No {kind} in {d}?', ncAskBody: 'Once marked, every {kind} this period counts as 0 for {d} and shows as reported, so no one needs to report it. You can change it back anytime, and it changes back automatically if someone reports attendance.', ncSet: 'Mark as no class', ncSetTitle: '{d}: no {kind}', ncSetBody: 'Every {kind} this period counts as 0 for {d}. Change it back if the class starts, then report as usual.', ncUnset: 'Mark as having class', ncDone: 'Marked {d} as having no {kind}', ncUndone: 'Marked {d} as having {kind}', ncZeroHint: 'All numbers are 0. If that is because there is no {kind}, mark it as no class and it will be filled with 0 from now on.', cancel: 'Cancel', saveTall: 'Save image (portrait)', saveWide: 'Save image (landscape)', tallName: 'portrait', wideName: 'landscape', ratioShort: ' %', peopleTotal: '{n} people', ratioRule: 'Share of base: Total = all classes’ attendance for this lesson (community + young professionals) ÷ base; young pros = young professionals ÷ young-pro base.', saveImage: 'Save as image',
     imgHint: 'Long-press the image to save it or forward it to LINE.', download: 'Download image', noBases: 'Base numbers have not been entered yet. Ask an admin to fill them in on the Admin tab.', noBasesAdmin: 'Base numbers have not been entered yet. Fill them in under "Base" on the Admin tab.',
     adminBases: 'Base numbers', adminBasesHint: 'Each district’s base and young-pro base, used for the share-of-base figures on the Ratios tab. A new period reuses the previous numbers until you change them.', saveBases: 'Save base numbers',
     demoNote: 'Preview mode: sample data only. Nothing is written to the sheet.',
@@ -393,12 +394,16 @@ function expectedVenues(u, d) {
   const seen = [...new Set(D.reports.filter(r => r.d === d && earlier.has(r.u)).map(r => r.v))];
   return listed.length ? seen.filter(v => listed.includes(v)) : seen;
 }
+/** 這一區這種班別標成「未開班」（同班別之後都自動算 0） */
+const isNoClass = (u, d) => ((D.noClass || {})[classKind(u)] || []).includes(d);
 function unitStat(u) {
   const per = D.districts.map(d => {
-    const p = { d, ...sums(u, d) }, have = new Set(p.list.map(r => r.v)), exp = expectedVenues(u, d);
+    const p = { d, ...sums(u, d) }, have = new Set(p.list.map(r => r.v));
+    p.nc = !p.n && isNoClass(u, d);                   // 未開班：沒有回報也算 0、算完成
+    const exp = p.nc ? [] : expectedVenues(u, d);
     p.lack = exp.filter(v => !have.has(v));          // 之前有、這次還沒回報的場地
     p.e = new Set(exp.concat([...have])).size;       // 這一區總共幾個場地
-    p.done = p.n > 0 && !p.lack.length;               // 這一區所有場地都回報了才算完成
+    p.done = p.nc || (p.n > 0 && !p.lack.length);     // 這一區所有場地都回報了（或未開班）才算完成
     return p;
   });
   const x = {}; u.fields.forEach(f => { x[f] = per.reduce((s, p) => s + p.x[f], 0); });
@@ -522,7 +527,7 @@ async function api(op, data = {}) {
   }
   return j;
 }
-function absorb(r) { if (r.reports) D.reports = r.reports; if (r.venues) D.venues = r.venues; writeCache(); }
+function absorb(r) { if (r.reports) D.reports = r.reports; if (r.venues) D.venues = r.venues; if (r.noClass) D.noClass = r.noClass; writeCache(); }
 async function refresh(quiet) {
   const r = await api('boot');
   delete r.ok; D = r; D.at = Date.now();
@@ -644,7 +649,8 @@ function fillCard(u) {
       <button class="pm" data-act="step" data-f="${esc(f)}" data-by="1" aria-label="${esc(f)} +1">＋</button></div></div>`).join('')}
     ${plain ? `<p class="explain" id="explain" aria-live="polite">${explainHtml(u, x)}</p>`
       : `<div class="total"><span>${esc(totalLabel(u))}</span><b id="total">${totalOf(u, x)}</b><span>${esc(t('people'))}</span></div>${ruleText(u) ? `<p class="fnote" style="margin:0 0 12px">${esc(ruleText(u))}</p>` : ''}`}
-    <button class="btn primary" data-act="submit" id="submit">${esc(t(mine ? 'update' : 'submit'))}</button></section>`;
+    <button class="btn primary" data-act="submit" id="submit">${esc(t(mine ? 'update' : 'submit'))}</button>
+    ${S.sel.d && !sums(u, S.sel.d).n ? `<button class="btn soft" style="margin-top:10px" data-act="ncsheet" data-k="${esc(S.sel.d)}">${esc(t(isNoClass(u, S.sel.d) ? 'ncIsSet' : 'ncAsk', { d: S.sel.d, kind: classKind(u) }))}</button>` : ''}</section>`;
 }
 const valLine = (u, x) => u.fields.map(f => `${esc(f)} <b>${num(x[f])}</b>`).join(' · ');
 function districtList(u) {
@@ -665,7 +671,8 @@ function progressPanel() {
   // 欄位順序：算進總人數的欄位 → 總人數 → 「其中」的欄位（兒童家長）
   const cells = (x, total, tcls) => mf.map(f => `<td>${num(x[f])}</td>`).join('') + `<td class="${tcls}">${total}</td>` + sf.map(f => `<td class="s">${num(x[f])}</td>`).join('');
   const rows = s.per.map(p => {
-    if (!p.n) return `<tr class="wait"><td>${esc(p.d)}</td><td class="w" colspan="${u.fields.length + 1}">${esc(t('notYet'))}</td></tr>`;
+    if (p.nc) return `<tr class="nc" data-act="ncsheet" data-k="${esc(p.d)}"><td>${esc(p.d)}<small>${esc(t('ncTap'))}</small></td><td class="w" colspan="${u.fields.length + 1}">${esc(t('noClass'))}</td></tr>`;
+    if (!p.n) return `<tr class="wait" data-act="ncsheet" data-k="${esc(p.d)}"><td>${esc(p.d)}</td><td class="w" colspan="${u.fields.length + 1}">${esc(t('notYet'))}</td></tr>`;
     const open = S.open === p.d;
     return `<tr class="d${p.lack.length ? ' part' : ''}" data-act="open" data-k="${esc(p.d)}" aria-expanded="${open}"><td>${esc(p.d)}<small>${esc(venueTag(p) || t('venuesN', { n: p.n }))} ${open ? '▴' : '▾'}</small></td>${cells(p.x, p.total, 't')}</tr>`
       + (open ? p.list.map(r => `<tr class="sub"><td>${esc(r.v)}<i>${esc(r.by)}${r.at ? ' · ' + esc(fmtTime(r.at)) : ''}</i></td>${cells(r.x, totalOf(u, r.x), '')}</tr>`).join('')
@@ -884,7 +891,7 @@ function buildProgressFlex(u, headline, mark) {
     ? Object.assign(line({ type: 'text', flex: 3, size: 'md', contents: [{ type: 'span', text: p.d, weight: 'bold', color: p.lack.length ? C.danger : C.ink }, ...(venueTag(p) ? [{ type: 'span', text: ' ' + venueTag(p), size: 'xxs', color: p.lack.length ? C.danger : C.muted }] : [])] },
         p.x, p.total, { v: { size: 'md' }, t: { size: 'md', weight: 'bold' }, s: { size: 'md', color: C.muted } }),
         p.d === mark ? { backgroundColor: '#FFF3D6', cornerRadius: '6px' } : {})
-    : { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t('notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: C.danger }] });
+    : { type: 'box', layout: 'horizontal', ...PAD, contents: [{ type: 'text', text: p.d, flex: 3, size: 'md', color: C.muted }, { type: 'text', text: t(p.nc ? 'noClass' : 'notYet'), flex: 2 * (n + 1), size: 'sm', align: 'end', color: p.nc ? C.muted : C.danger }] });
   const foot = line({ type: 'text', text: t('total'), flex: 3, size: 'md', weight: 'bold', color: C.ink }, s.x, s.total,
     { v: { size: 'md', weight: 'bold' }, t: { size: 'md', weight: 'bold', color: C.primary }, s: { size: 'md', color: C.muted } });
   const statLine = t('progStat', { k: s.k, n: s.n }) + ' · ' + t('progTotal', { total: s.total });
@@ -933,8 +940,12 @@ function showDone(u, post) {
     : post.shared ? `<p class="note ok">${esc(t('sharedOk'))}</p>`
     : `<p class="note bad">${esc(t('notPosted'))}${post.outside ? '' : `<br><small>${esc(t('postedFail', { error: post.error }))}</small>`}</p>`;
   const unposted = !post.ok && !post.shared && !post.demo; // 新數字還沒到群組：按鈕放最上面、用主要按鈕
+  // 這一區這班的數字全部是 0：問是不是沒有開班（標了之後同班別都自動填 0）
+  const zeroAsk = s.n && s.total === 0 && u.fields.every(f => !num(s.x[f])) && !isNoClass(u, S.sel.d)
+    ? `<p class="hint">${esc(t('ncZeroHint', { kind: classKind(u) }))}</p><button class="btn soft" style="margin-bottom:12px" data-act="ncsheet" data-k="${esc(S.sel.d)}">${esc(t('ncAsk', { d: S.sel.d, kind: classKind(u) }))}</button>` : '';
   sheet(`<div class="seal" aria-hidden="true">✓</div><div class="center"><h3>${esc(t('doneTitle'))}</h3><div class="hint">${esc(S.sel.d)}・${esc(unitName(u))}</div></div>
     ${unposted ? `${note}<button class="btn primary" style="margin-bottom:12px" data-act="sharedone">${esc(t('postNewNumbers'))}</button>` : ''}
+    ${zeroAsk}
     <div class="sumbox"><div class="k">${esc(t('sumTitle'))}（${esc(t('sumNote', { n: s.n }))}）</div><div class="pills">${u.fields.map(f => `<span>${esc(f)}<b>${s.x[f]}</b></span>`).join('')}</div></div>
     ${plainRule(u) ? `<p class="explain" style="margin:10px 0 0">${esc(S.sel.d)}：${explainHtml(u, s.x)}</p>` : ''}
     ${unposted ? '' : note}
@@ -1064,6 +1075,26 @@ const ACT = {
     try { await api('forgetMe'); toast(t('forgetDone')); closeSheet(); await refresh(true).catch(() => {}); } catch (e) { toast(e.message || String(e)); el.disabled = false; }
   },
   lesson(el) { S.lesson = el.dataset.k; render(); },
+  /** 未開班：問要不要標成未開班，或改回有開班 */
+  ncsheet(el) {
+    const u = unitByKey(S.unit), d = el.dataset.k, kind = classKind(u), on = isNoClass(u, d);
+    sheet(on
+      ? `<h3>${esc(t('ncSetTitle', { d, kind }))}</h3><p>${esc(t('ncSetBody', { d, kind }))}</p>
+         <button class="btn primary" data-act="ncset" data-k="${esc(d)}" data-on="0">${esc(t('ncUnset'))}</button>
+         <button class="btn soft" style="margin-top:10px" data-act="closesheet" data-force="1">${esc(t('cancel'))}</button>`
+      : `<h3>${esc(t('ncAskTitle', { d, kind }))}</h3><p>${esc(t('ncAskBody', { d, kind }))}</p>
+         <button class="btn primary" data-act="ncset" data-k="${esc(d)}" data-on="1">${esc(t('ncSet'))}</button>
+         <button class="btn soft" style="margin-top:10px" data-act="closesheet" data-force="1">${esc(t('cancel'))}</button>`);
+  },
+  async ncset(el) {
+    const u = unitByKey(S.unit), d = el.dataset.k, kind = classKind(u), on = el.dataset.on === '1';
+    el.disabled = true;
+    try {
+      if (DEMO) { const nc = D.noClass = D.noClass || {}; nc[kind] = (nc[kind] || []).filter(x => x !== d).concat(on ? [d] : []); if (!nc[kind].length) delete nc[kind]; writeCache(); }
+      else absorb(await api('setNoClass', { kind, district: d, on }));
+      closeSheet(); toast(t(on ? 'ncDone' : 'ncUndone', { d, kind })); render();
+    } catch (e) { toast(e.message || String(e)); el.disabled = false; }
+  },
   async savebases(el) {
     const b = {};
     $app.querySelectorAll('[data-base]').forEach(i => { const d = i.dataset.base; (b[d] = b[d] || {})[i.dataset.bk] = i.value.replace(/[^\d０-９]/g, ''); });

@@ -162,4 +162,35 @@ ok(post({ action: 'psrp', op: 'boot', session: 'bad' }).error === 'SESSION_EXPIR
 ok(/未知的動作/.test(post({ action: 'psrp', op: 'nope', session: sa.token }).error), '不認識的 op → 擋下');
 const fm = post({ action: 'psrp', op: 'forgetMe', session: sb.token });
 ok(fm.ok && fm.removed >= 1 && !JSON.stringify(data.getSheetByName('訓練異動').V).includes('Ubob') && !JSON.stringify(data.getSheetByName('訓練回報').V).includes('Ubob'), '移除我的名字：訓練紀錄裡不再有這個人的 userId');
+console.log('未開班：同班別自動填 0、隨時改回、報了人數自動改回');
+{
+  const L = ctx.PSRP.layoutFrom(stats.V, stats.F, stats.merges, stats.name);
+  const kind = u => String(u.cls || '').replace(/[（(].*$/, '');
+  const days = L.units.filter(u => kind(u) === '日間班'), nights = L.units.filter(u => kind(u) === '夜間班');
+  const cellOf = (u, d, f) => stats.V[u.rows[d]][u.fields.find(x => x.name === f).col];
+  const D0 = '南三';
+  // 先清掉南三日間班的回報（測試用資料），確認格子原本是空的或保留
+  const r1 = H(amy, { op: 'setNoClass', kind: '日間班', district: D0, on: true });
+  ok(JSON.stringify(r1.noClass['日間班']) === JSON.stringify([D0]), '把南三的日間班標成未開班');
+  const noRep = days.filter(u => !H(amy, { op: 'boot' }, true).reports.some(r => r.u === u.key && r.d === D0));
+  ok(noRep.length > 0 && noRep.every(u => u.fields.every(f => String(cellOf(u, D0, f.name)) === '0')), `南三所有沒有回報的日間班（${noRep.length} 堂）格子都寫 0`);
+  ok(nights.every(u => !u.fields.every(f => String(cellOf(u, D0, f.name)) === '0') || H(amy, { op: 'boot' }, true).reports.some(r => r.u === u.key && r.d === D0)), '夜間班不受影響');
+  ok(H(bob, { op: 'boot' }).noClass['日間班'].includes(D0), '開機資料帶回未開班名單（一般人也看得到）');
+  ok(throws(() => H(bob, { op: 'setNoClass', kind: '日間班', district: '火星', on: true }), /找不到照顧區/) && throws(() => H(bob, { op: 'setNoClass', kind: '午夜班', district: D0, on: true }), /沒有「午夜班」/), '亂填照顧區或班別 → 擋下');
+  // 報了人數 → 自動改回有開班，其他堂的 0 清掉
+  const target = noRep[noRep.length - 1], other = noRep[0];
+  const rr = H(amy, { op: 'report', unit: target.key, district: D0, venue: '太平/大里/霧峰', values: { '社區': 5, '青職': 1, '兒童家長': 0 } }, true);
+  ok(!(rr.noClass['日間班'] || []).includes(D0), '南三報了日間班人數 → 自動改回有開班');
+  ok(other === target || other.fields.every(f => String(cellOf(other, D0, f.name)) === ''), '其他沒有回報的日間班格子的 0 被清掉');
+  ok(String(cellOf(target, D0, '社區')) === '5', '報的那一堂照實際人數寫入');
+  ok(JSON.stringify(data.getSheetByName('訓練異動').V).includes('設定未開班') && JSON.stringify(data.getSheetByName('訓練異動').V).includes('取消未開班'), '設定、取消未開班都記在訓練異動');
+  // 重寫統計表也會補 0
+  H(amy, { op: 'setNoClass', kind: '日間班', district: '中一', on: true });
+  const u2 = days.find(u => !H(amy, { op: 'boot' }, true).reports.some(r => r.u === u.key && r.d === '中一'));
+  u2.fields.forEach(f => { stats.V[u2.rows['中一']][f.col] = ''; });
+  H(amy, { op: 'resync' }, true);
+  ok(u2.fields.every(f => String(cellOf(u2, '中一', f.name)) === '0'), '「依回報紀錄重寫統計表」也會把未開班的格子補 0');
+  const off = H(bob, { op: 'setNoClass', kind: '日間班', district: '中一', on: false });
+  ok(!(off.noClass['日間班'] || []).includes('中一') && u2.fields.every(f => String(cellOf(u2, '中一', f.name)) === ''), '改回有開班 → 0 清掉');
+}
 console.log(fail ? `\n${fail} 項不符` : '\n全部通過'); process.exit(fail ? 1 : 0);

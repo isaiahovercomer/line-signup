@@ -1376,7 +1376,7 @@ const PSRP = (function () {
     '訓練場地': ['照顧區', '場地', '新增者', '新增時間', '來源'], // 來源：「回報」＝填報人回報時自動加的；「管理」＝管理員在管理頁加的
     '訓練設定': ['項目', '值'],
   };
-  const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地', BASES: '基數' };
+  const SET = { STATS: '統計表', TAB: '目前分頁', NEW_VENUE: '允許自行新增場地', BASES: '基數', NO_CLASS: '未開班' };
   const MAX_BASE = 99999;
   const MAX_COUNT = 9999, MAX_VENUE = 20;
 
@@ -1646,8 +1646,9 @@ const PSRP = (function () {
     sheet(SH.LOG).appendRow([now, act, tab, unit, district, venue, before, after, safeText(user.displayName), user.userId]);
   }
   /** 把這一區這一班各場地的數字加總，寫進統計表；一筆回報都沒有時把格子清空 */
-  function writeSums(st, unit, district, tab) {
+  function writeSums(st, unit, district, tab, nc) {
     const list = rows(SH.REPORTS).filter(r => String(r[0]) === tab && String(r[1]) === unit.key && String(r[2]) === district);
+    const zero = !list.length && isNoClass(tab, unit, district, nc); // 未開班：沒有回報也寫 0
     const row = unit.rows[district] + 1;
     const sums = {};
     unit.fields.forEach(f => {
@@ -1655,7 +1656,7 @@ const PSRP = (function () {
       list.forEach(r => { s += cleanCount(parseJson(r[4], {})[f.name]); });
       sums[f.name] = s;
       const cell = st.getRange(row, f.col + 1);
-      if (list.length) cell.setValue(s); else cell.clearContent();
+      if (list.length || zero) cell.setValue(s); else cell.clearContent();
     });
     return { sums: sums, venues: list.length };
   }
@@ -1691,8 +1692,12 @@ const PSRP = (function () {
         sh.getRange(at + 1, 5, 1, 4).setValues([[text, safeText(user.displayName), user.userId, now]]);
       }
       if (before !== text) logChange(now, at < 0 ? '新增' : '修改', tab, unit.key, district, venue, before, text, user);
+      // 標成未開班的區報了人數：表示有開班了，自動改回（這一期其他同班別的 0 也清掉）
+      const total = unit.fields.reduce((n, f) => n + values[f.name], 0);
+      let nc = null;
+      if (total > 0 && isNoClass(tab, unit, district)) nc = applyNoClass(user, tab, st, L, classKind(unit), district, false, '回報了人數');
       const w = writeSums(st, unit, district, tab);
-      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues };
+      return { reports: reportsOf(tab, user), venues: venuesMap(), written: w.sums, venueCount: w.venues, noClass: nc || noClassOf(tab) };
     });
   }
   /** 刪掉一個場地在某一班的回報（例如重複回報）；統計表上的數字會跟著重算 */
@@ -1730,6 +1735,7 @@ const PSRP = (function () {
       reports: reportsOf(tab, user),
       allowNewVenue: allowNewVenue(),
       bases: basesOf(tab),
+      noClass: noClassOf(tab),
     };
   }
 
@@ -1747,6 +1753,34 @@ const PSRP = (function () {
     const json = JSON.stringify(out);
     withLock(() => { setSetting(SET.BASES + '｜' + tab, json); setSetting(SET.BASES, json); });
     return out;
+  }
+
+  /* ---------- 未開班 ----------
+     某區某種班別（日間班／夜間班／週末班）沒有開班：這一期同班別的格子都自動寫 0，平台上算已回報。
+     存在「訓練設定」的「未開班｜分頁名」，格式 { 班別: [照顧區…] }。之後那區同班別有人報了人數，就自動改回有開班。 */
+  const classKind = u => String((u && (u.cls || u.lesson)) || '').replace(/[（(].*$/, '').trim();
+  function noClassOf(tab) { return parseJson(settings()[SET.NO_CLASS + '｜' + tab] || '{}', {}); }
+  function isNoClass(tab, unit, district, nc) { return ((nc || noClassOf(tab))[classKind(unit)] || []).indexOf(district) >= 0; }
+  /** 把某區某班別的未開班標記打開或關掉，並重寫這一期同班別所有格子 */
+  function applyNoClass(user, tab, st, L, kind, district, on, why) {
+    const nc = noClassOf(tab), list = nc[kind] || [], had = list.indexOf(district) >= 0;
+    if (on === had) return nc;
+    nc[kind] = on ? list.concat([district]) : list.filter(d => d !== district);
+    if (!nc[kind].length) delete nc[kind];
+    setSetting(SET.NO_CLASS + '｜' + tab, JSON.stringify(nc));
+    L.units.filter(u => classKind(u) === kind && district in u.rows).forEach(u => writeSums(st, u, district, tab, nc));
+    logChange(new Date(), on ? '設定未開班' : '取消未開班', tab, kind, district, '', why || '', '', user);
+    return nc;
+  }
+  function setNoClass(user, req) {
+    return withLock(() => {
+      const tab = currentTab(), st = statsSheet(tab), L = parseLayout(st);
+      const kind = clean(req.kind), district = clean(req.district);
+      if (!(L.districts.indexOf(district) >= 0)) throw new Error('統計表裡找不到照顧區「' + district + '」');
+      if (!L.units.some(u => classKind(u) === kind)) throw new Error('這一期沒有「' + kind + '」');
+      const nc = applyNoClass(user, tab, st, L, kind, district, !!req.on);
+      return { noClass: nc, reports: reportsOf(tab, user) };
+    });
   }
 
   /* ---------- 我的資料 ---------- */
@@ -1801,12 +1835,12 @@ const PSRP = (function () {
     return withLock(() => {
       const tab = currentTab();
       const st = statsSheet(tab), L = parseLayout(st);
-      const all = rows(SH.REPORTS).filter(r => String(r[0]) === tab);
+      const all = rows(SH.REPORTS).filter(r => String(r[0]) === tab), nc = noClassOf(tab);
       let cells = 0;
       L.units.forEach(unit => {
         Object.keys(unit.rows).forEach(district => {
           const list = all.filter(r => String(r[1]) === unit.key && String(r[2]) === district);
-          if (!list.length) return; // 沒有回報的格子不動（可能是人工填的）
+          if (!list.length && !isNoClass(tab, unit, district, nc)) return; // 沒有回報的格子不動（可能是人工填的）；未開班的寫 0
           unit.fields.forEach(f => {
             let s = 0;
             list.forEach(r => { s += cleanCount(parseJson(r[4], {})[f.name]); });
@@ -1832,6 +1866,7 @@ const PSRP = (function () {
       case 'setStats':  admin(); return withLock(() => setStats(user, req.url));
       case 'setTab':    admin(); return setTab(user, req.tab);
       case 'setBases':  admin(); return { bases: setBases(user, req.bases) };
+      case 'setNoClass': return setNoClass(user, req);
       case 'setAllowNewVenue': admin(); setSetting(SET.NEW_VENUE, req.allow ? 'TRUE' : 'FALSE'); return { allowNewVenue: !!req.allow };
       case 'venueAdd':    admin(); return { venues: venueAdd(user, req.district, req.venue) };
       case 'venueRename': admin(); return venueRename(user, req.district, req.venue, req.to);
